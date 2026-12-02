@@ -1,8 +1,8 @@
 
-import { Link } from "react-router-dom";
-import { Ticket } from "lucide-react";
+import { Link, NavLink } from "react-router-dom";
+import { Ticket, UserCircle } from "lucide-react";
 
-function Navbar() {
+function Navbar({ user = null }) {
   return (
     <nav className="navbar">
       <Link to="/" className="logo">
@@ -11,12 +11,30 @@ function Navbar() {
       </Link>
 
       <div className="nav-links">
-        <Link to="/">Home</Link>
-        <Link to="/events">Events</Link>
-        <Link to="/login">Login</Link>
-        <Link to="/register" className="nav-button">
-          Get Started
-        </Link>
+        <NavLink to="/" end>
+          Home
+        </NavLink>
+
+        <NavLink to="/events">
+          Events
+        </NavLink>
+
+        {user ? (
+          <div className="navbar-profile">
+            <UserCircle size={22} />
+            <span>{user.name || "My Profile"}</span>
+          </div>
+        ) : (
+          <>
+            <Link to="/login" className="nav-login">
+              Login
+            </Link>
+
+            <Link to="/register" className="nav-button">
+              Get Started
+            </Link>
+          </>
+        )}
       </div>
     </nav>
   );
