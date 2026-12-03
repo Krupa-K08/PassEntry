@@ -5,6 +5,7 @@ const mongoose = require("mongoose");
 require("dotenv").config();
 
 const eventRoutes = require("./routes/eventRoutes");
+const authRoutes = require("./routes/authRoutes");
 
 const app = express();
 
@@ -14,8 +15,8 @@ app.use(cors({
 
 app.use(express.json());
 
-// Event API routes
 app.use("/api/events", eventRoutes);
+app.use("/api/auth", authRoutes);
 
 app.get("/", (req, res) => {
   res.json({

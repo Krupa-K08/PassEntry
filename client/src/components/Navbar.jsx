@@ -1,8 +1,8 @@
 
 import { Link, NavLink } from "react-router-dom";
-import { Ticket, UserCircle } from "lucide-react";
+import { Ticket, UserCircle, LogOut } from "lucide-react";
 
-function Navbar({ user = null }) {
+function Navbar({ user = null, onLogout }) {
   return (
     <nav className="navbar">
       <Link to="/" className="logo">
@@ -15,15 +15,28 @@ function Navbar({ user = null }) {
           Home
         </NavLink>
 
-        <NavLink to="/events">
-          Events
-        </NavLink>
+        {user && (
+          <NavLink to="/events">
+            Events
+          </NavLink>
+        )}
 
         {user ? (
-          <div className="navbar-profile">
-            <UserCircle size={22} />
-            <span>{user.name || "My Profile"}</span>
-          </div>
+          <>
+            <Link to="/profile" className="navbar-profile">
+              <UserCircle size={22} />
+              <span>{user.name || "My Profile"}</span>
+            </Link>
+
+            <button
+              type="button"
+              className="nav-logout"
+              onClick={onLogout}
+            >
+              <LogOut size={16} />
+              Logout
+            </button>
+          </>
         ) : (
           <>
             <Link to="/login" className="nav-login">

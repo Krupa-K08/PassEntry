@@ -1,0 +1,219 @@
+
+/* ================================
+   PASSENTRY - EMAIL VERIFICATION
+================================ */
+
+.verify-page {
+  min-height: 100vh;
+  background: #151515;
+  color: #F5F1EB;
+}
+
+.verify-container {
+  min-height: calc(100vh - 80px);
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding: 85px 20px 70px;
+}
+
+.verify-card {
+  width: 100%;
+  max-width: 480px;
+  padding: 45px 42px;
+  background: #242424;
+  border: 1px solid rgba(196, 122, 69, 0.2);
+  border-radius: 16px;
+  text-align: center;
+  box-shadow: 0 15px 45px rgba(0, 0, 0, 0.25);
+}
+
+/* Icon */
+
+.verify-icon {
+  width: 68px;
+  height: 68px;
+  margin: 0 auto 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: rgba(196, 122, 69, 0.12);
+  color: #E6A36B;
+}
+
+/* Heading */
+
+.verify-eyebrow {
+  color: #C47A45;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 2px;
+}
+
+.verify-card h1 {
+  margin: 12px 0;
+  color: #F5F1EB;
+  font-size: 30px;
+  font-weight: 700;
+}
+
+.verify-card h1 span {
+  color: #E6A36B;
+}
+
+.verify-description {
+  margin: 0 auto 24px;
+  max-width: 350px;
+  color: #aaa39c;
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+/* Email display */
+
+.verify-email-display {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-bottom: 30px;
+  padding: 13px;
+  background: #1b1b1b;
+  border: 1px solid #39332f;
+  border-radius: 7px;
+  color: #E6A36B;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+/* OTP input */
+
+.verify-card form {
+  text-align: left;
+}
+
+.verify-card form label {
+  display: block;
+  margin-bottom: 12px;
+  color: #E6A36B;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.verify-otp-input {
+  width: 100%;
+  height: 58px;
+  padding: 10px;
+  border: 1px solid #39332f;
+  border-radius: 7px;
+  outline: none;
+  background: #1b1b1b;
+  color: #F5F1EB;
+  font-family: inherit;
+  font-size: 25px;
+  font-weight: 600;
+  letter-spacing: 12px;
+  text-align: center;
+  box-sizing: border-box;
+  transition: border-color 0.2s ease;
+}
+
+.verify-otp-input:focus {
+  border-color: #C47A45;
+  box-shadow: 0 0 0 2px rgba(196, 122, 69, 0.1);
+}
+
+.verify-otp-input::placeholder {
+  color: #625b55;
+}
+
+/* Message */
+
+.verify-message {
+  margin-top: 14px;
+  color: #E6A36B;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+/* Verify button */
+
+.verify-submit-btn {
+  width: 100%;
+  height: 49px;
+  margin-top: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  border: none;
+  border-radius: 7px;
+  background: #C47A45;
+  color: #151515;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.2s ease, transform 0.2s ease;
+}
+
+.verify-submit-btn:hover {
+  background: #E6A36B;
+  transform: translateY(-2px);
+}
+
+/* Resend OTP */
+
+.verify-resend {
+  margin-top: 25px;
+  color: #aaa39c;
+  font-size: 12px;
+}
+
+.verify-resend button {
+  border: none;
+  background: transparent;
+  color: #E6A36B;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.verify-resend button:hover {
+  text-decoration: underline;
+}
+
+/* Back link */
+
+.verify-back-link {
+  display: inline-block;
+  margin-top: 22px;
+  color: #91877e;
+  font-size: 12px;
+  text-decoration: none;
+}
+
+.verify-back-link:hover {
+  color: #E6A36B;
+}
+
+/* Responsive */
+
+@media (max-width: 500px) {
+  .verify-container {
+    padding: 45px 15px;
+  }
+
+  .verify-card {
+    padding: 35px 22px;
+  }
+
+  .verify-card h1 {
+    font-size: 26px;
+  }
+
+  .verify-otp-input {
+    letter-spacing: 9px;
+  }
+}

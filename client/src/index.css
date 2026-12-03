@@ -995,3 +995,23 @@ a {
     padding: 20px 4% 40px;
   }
 }
+
+.nav-logout {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 14px;
+  border: 1px solid #49382B;
+  border-radius: 30px;
+  background: transparent;
+  color: #D6D0CA;
+  font-family: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.nav-logout:hover {
+  border-color: #C47A45;
+  color: #E6A36B;
+}
