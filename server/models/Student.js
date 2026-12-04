@@ -68,6 +68,24 @@ const studentSchema = new mongoose.Schema(
       select: false,
     },
 
+    // OTP security fields
+    otpAttempts: {
+      type: Number,
+      default: 0,
+      select: false,
+    },
+
+    otpLastSentAt: {
+      type: Date,
+      select: false,
+    },
+
+    otpPurpose: {
+      type: String,
+      enum: ["email_verification", "password_reset"],
+      select: false,
+    },
+
     role: {
       type: String,
       enum: ["student", "secretary"],
