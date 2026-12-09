@@ -1,8 +1,27 @@
 
-import { Link, NavLink } from "react-router-dom";
+import { useState } from "react";
+import { Link, NavLink, useNavigate } from "react-router-dom";
 import { Ticket, UserCircle, LogOut } from "lucide-react";
 
-function Navbar({ user = null, onLogout }) {
+function Navbar() {
+  const navigate = useNavigate();
+
+  const [user, setUser] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem("student")) || null;
+    } catch {
+      return null;
+    }
+  });
+
+  const handleLogout = () => {
+    localStorage.removeItem("token");
+    localStorage.removeItem("student");
+
+    setUser(null);
+    navigate("/login", { replace: true });
+  };
+
   return (
     <nav className="navbar">
       <Link to="/" className="logo">
@@ -15,23 +34,31 @@ function Navbar({ user = null, onLogout }) {
           Home
         </NavLink>
 
-        {user && (
+        {user && user.role === "student" && (
           <NavLink to="/events">
             Events
           </NavLink>
         )}
 
+        {user && user.role === "secretary" && (
+          <NavLink to="/secretary">
+            Dashboard
+          </NavLink>
+        )}
+
         {user ? (
           <>
-            <Link to="/profile" className="navbar-profile">
-              <UserCircle size={22} />
-              <span>{user.name || "My Profile"}</span>
-            </Link>
+            {user.role === "student" && (
+              <Link to="/profile" className="navbar-profile">
+                <UserCircle size={22} />
+                <span>Profile</span>
+              </Link>
+            )}
 
             <button
               type="button"
               className="nav-logout"
-              onClick={onLogout}
+              onClick={handleLogout}
             >
               <LogOut size={16} />
               Logout

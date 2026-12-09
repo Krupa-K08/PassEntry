@@ -1,10 +1,12 @@
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Mail, ShieldCheck, ArrowRight } from "lucide-react";
 
 import Navbar from "../components/Navbar";
 import "./VerifyEmail.css";
+
+const API_URL = "http://localhost:5000/api/auth";
 
 function VerifyEmail() {
   const location = useLocation();
@@ -13,19 +15,113 @@ function VerifyEmail() {
   const email = location.state?.email || "";
 
   const [otp, setOtp] = useState("");
-  const [message, setMessage] = useState("");
+  const [developmentOTP, setDevelopmentOTP] = useState(
+    location.state?.developmentOTP || ""
+  );
+  const [message, setMessage] = useState(
+    location.state?.message || ""
+  );
+  const [loading, setLoading] = useState(false);
+  const [resending, setResending] = useState(false);
+  const [secondsRemaining, setSecondsRemaining] = useState(0);
 
-  const handleSubmit = (e) => {
+  useEffect(() => {
+    if (secondsRemaining <= 0) return;
+
+    const timer = setTimeout(() => {
+      setSecondsRemaining((previous) => previous - 1);
+    }, 1000);
+
+    return () => clearTimeout(timer);
+  }, [secondsRemaining]);
+
+  const handleSubmit = async (e) => {
     e.preventDefault();
 
-    if (otp.length !== 6) {
+    if (!email) {
+      setMessage("Registration email not found. Please register again.");
+      return;
+    }
+
+    if (!/^\d{6}$/.test(otp)) {
       setMessage("Please enter the complete 6-digit OTP.");
       return;
     }
 
-    setMessage(
-      "OTP verification will be activated when the backend is connected."
-    );
+    if (loading) return;
+
+    setLoading(true);
+    setMessage("");
+
+    try {
+      const response = await fetch(`${API_URL}/verify-otp`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ email, otp }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "OTP verification failed.");
+      }
+
+      navigate("/login", {
+        replace: true,
+        state: {
+          message:
+            data.message ||
+            "Email verified successfully. You can now log in.",
+          email,
+        },
+      });
+    } catch (error) {
+      setMessage(
+        error.message || "Unable to verify OTP. Please try again."
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleResend = async () => {
+    if (!email || resending || secondsRemaining > 0) return;
+
+    setResending(true);
+    setMessage("");
+
+    try {
+      const response = await fetch(`${API_URL}/resend-otp`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ email }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        if (data.secondsRemaining) {
+          setSecondsRemaining(data.secondsRemaining);
+        }
+
+        throw new Error(data.message || "Unable to resend OTP.");
+      }
+
+      setDevelopmentOTP(data.developmentOTP || "");
+      setOtp("");
+      setSecondsRemaining(60);
+      setMessage(data.message || "A new verification OTP has been generated.");
+    } catch (error) {
+      setMessage(
+        error.message || "Unable to resend OTP. Please try again."
+      );
+    } finally {
+      setResending(false);
+    }
   };
 
   return (
@@ -43,28 +139,42 @@ function VerifyEmail() {
             ONE LAST STEP
           </span>
 
-          <h1>Verify your email<span>.</span></h1>
+          <h1>
+            Verify your email<span>.</span>
+          </h1>
 
           <p className="verify-description">
-            We've sent a 6-digit verification code to your
-            college email address.
+            Enter the 6-digit verification code generated for
+            your college account.
           </p>
 
           <div className="verify-email-display">
             <Mail size={17} />
-            <span>{email || "Your college email address"}</span>
+            <span>{email || "Registration email not available"}</span>
           </div>
 
-          <form onSubmit={handleSubmit}>
+          {developmentOTP && (
+            <div className="verify-development-otp">
+              <p>Development OTP</p>
+              <strong>{developmentOTP}</strong>
+              <span>
+                This code is visible because PassEntry is running
+                in development mode.
+              </span>
+            </div>
+          )}
 
-            <label htmlFor="otp">Enter verification code</label>
+          <form onSubmit={handleSubmit}>
+            <label htmlFor="otp">
+              Enter verification code
+            </label>
 
             <input
               id="otp"
               className="verify-otp-input"
               type="text"
               inputMode="numeric"
-              autoComplete="one-time-code"
+              autoComplete="off"
               placeholder="000000"
               maxLength={6}
               value={otp}
@@ -72,28 +182,42 @@ function VerifyEmail() {
                 setOtp(e.target.value.replace(/\D/g, ""));
                 setMessage("");
               }}
+              disabled={loading || !email}
               required
             />
 
             {message && (
-              <p className="verify-message" role="alert">
+              <p
+                className="verify-message"
+                role="alert"
+                aria-live="polite"
+              >
                 {message}
               </p>
             )}
 
-            <button type="submit" className="verify-submit-btn">
-              Verify Email
-              <ArrowRight size={18} />
+            <button
+              type="submit"
+              className="verify-submit-btn"
+              disabled={loading || !email}
+            >
+              {loading ? "Verifying..." : "Verify Email"}
+              {!loading && <ArrowRight size={18} />}
             </button>
-
           </form>
 
           <p className="verify-resend">
             Didn't receive the code?{" "}
-            <button type="button" onClick={() => setMessage(
-              "OTP resend will be available after backend integration."
-            )}>
-              Resend OTP
+            <button
+              type="button"
+              onClick={handleResend}
+              disabled={!email || resending || secondsRemaining > 0}
+            >
+              {resending
+                ? "Generating..."
+                : secondsRemaining > 0
+                  ? `Resend in ${secondsRemaining}s`
+                  : "Resend OTP"}
             </button>
           </p>
 

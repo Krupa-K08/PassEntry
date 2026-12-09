@@ -2,64 +2,111 @@
 const express = require("express");
 const router = express.Router();
 
-const Event = require("../models/Event");
+const {
+  createEvent,
+  getSecretaryEvents,
+  getSecretaryEventById,
+  getEventById,
+  updateEvent,
+  publishEvent,
+  cancelEvent,
+} = require("../controllers/eventController");
 
-// GET all published upcoming events
+const {
+  protect,
+  secretaryOnly,
+} = require("../middleware/authMiddleware");
+
+// ==========================================
+// STUDENT: FETCH PUBLISHED UPCOMING EVENTS
+// ==========================================
+
 router.get("/", async (req, res) => {
   try {
+    const Event = require("../models/Event");
+
     const events = await Event.find({
       status: "published",
-      eventDate: { $gte: new Date() }
+      eventDate: { $gte: new Date() },
     }).sort({ eventDate: 1 });
 
-    res.status(200).json({
+    return res.status(200).json({
       success: true,
       count: events.length,
-      events
+      events,
     });
-
   } catch (error) {
-    res.status(500).json({
+    console.error("Fetch events error:", error);
+
+    return res.status(500).json({
       success: false,
-      message: "Failed to fetch events",
-      error: error.message
+      message: "Failed to fetch events.",
     });
   }
 });
 
-// TEMPORARY: Create a sample event for testing
-router.post("/test", async (req, res) => {
-  try {
-    const testEvent = new Event({
-      title: "PassEntry Test Event",
-      description: "This is our first event stored in MongoDB!",
-      eventDate: new Date("2027-01-15T10:00:00"),
-      venue: "College Auditorium",
-      ticketPrice: 100,
-      capacity: 200,
-      category: "cultural",
-      organiserType: "college_team",
-      organiserName: "College Cultural Committee",
-      structure: "standalone",
-      status: "published",
-      permissionLetterVerified: true
-    });
+// ==========================================
+// SECRETARY: FETCH ALL MANAGED EVENTS
+// ==========================================
 
-    await testEvent.save();
+router.get(
+  "/manage",
+  protect,
+  secretaryOnly,
+  getSecretaryEvents
+);
 
-    res.status(201).json({
-      success: true,
-      message: "Test event created successfully!",
-      event: testEvent
-    });
+// SECRETARY: FETCH ONE EVENT FOR EDITING
 
-  } catch (error) {
-    res.status(500).json({
-      success: false,
-      message: "Failed to create test event",
-      error: error.message
-    });
-  }
-});
+router.get(
+  "/manage/:id",
+  protect,
+  secretaryOnly,
+  getSecretaryEventById
+);
+
+// ==========================================
+// STUDENT: FETCH ONE PUBLISHED EVENT
+// ==========================================
+
+router.get("/:id", getEventById);
+
+// ==========================================
+// SECRETARY: CREATE EVENT
+// ==========================================
+
+router.post(
+  "/",
+  protect,
+  secretaryOnly,
+  createEvent
+);
+
+// SECRETARY: UPDATE EVENT
+
+router.put(
+  "/:id",
+  protect,
+  secretaryOnly,
+  updateEvent
+);
+
+// SECRETARY: PUBLISH EVENT
+
+router.patch(
+  "/:id/publish",
+  protect,
+  secretaryOnly,
+  publishEvent
+);
+
+// SECRETARY: CANCEL EVENT
+
+router.patch(
+  "/:id/cancel",
+  protect,
+  secretaryOnly,
+  cancelEvent
+);
 
 module.exports = router;

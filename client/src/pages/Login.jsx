@@ -1,6 +1,6 @@
 
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
   Mail,
   LockKeyhole,
@@ -13,15 +13,23 @@ import {
 import Navbar from "../components/Navbar";
 import "./Login.css";
 
+const API_URL = "http://localhost:5000/api/auth";
+
 function Login() {
+  const navigate = useNavigate();
+  const location = useLocation();
+
   const [showPassword, setShowPassword] = useState(false);
+  const [loading, setLoading] = useState(false);
 
   const [formData, setFormData] = useState({
-    email: "",
+    email: location.state?.email || "",
     password: "",
   });
 
-  const [message, setMessage] = useState("");
+  const [message, setMessage] = useState(
+    location.state?.message || ""
+  );
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -34,17 +42,72 @@ function Login() {
     setMessage("");
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
 
-    if (!formData.email.trim() || !formData.password) {
+    if (loading) return;
+
+    const email = formData.email.trim().toLowerCase();
+
+    if (!email || !formData.password) {
       setMessage("Please enter your college email and password.");
       return;
     }
 
-    setMessage(
-      "Login will be available once authentication is connected."
-    );
+    setLoading(true);
+    setMessage("");
+
+    try {
+      const response = await fetch(`${API_URL}/login`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          email,
+          password: formData.password,
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "Unable to log in.");
+      }
+
+      if (!data.token || !data.student) {
+        throw new Error("Invalid login response from server.");
+      }
+
+      const { student } = data;
+
+      if (
+        student.role !== "student" &&
+        student.role !== "secretary"
+      ) {
+        throw new Error(
+          "Your account has an invalid role. Please contact support."
+        );
+      }
+
+      // Save authentication details.
+      localStorage.setItem("token", data.token);
+      localStorage.setItem("student", JSON.stringify(student));
+
+      // Redirect based on the role stored in MongoDB.
+      if (student.role === "secretary") {
+        navigate("/secretary", { replace: true });
+      } else {
+        navigate("/events", { replace: true });
+      }
+    } catch (error) {
+      console.error("Login error:", error);
+      setMessage(
+        error.message || "Unable to connect to PassEntry server."
+      );
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleForgotPassword = () => {
@@ -67,7 +130,9 @@ function Login() {
               WELCOME BACK
             </span>
 
-            <h1>Login to PassEntry<span>.</span></h1>
+            <h1>
+              Login to PassEntry<span>.</span>
+            </h1>
 
             <p>
               Sign in with your college credentials to explore
@@ -76,20 +141,22 @@ function Login() {
           </div>
 
           <form onSubmit={handleSubmit}>
-
             <div className="login-field">
-              <label>College Email ID</label>
+              <label htmlFor="login-email">
+                College Email ID
+              </label>
 
               <div className="login-input-wrapper">
                 <Mail size={18} />
 
                 <input
+                  id="login-email"
                   type="email"
                   name="email"
-                  placeholder="yourname@college.edu"
+                  placeholder="yourname@tcetmumbai.in"
                   value={formData.email}
                   onChange={handleChange}
-                  autoComplete="email"
+                  autoComplete="username"
                   required
                 />
               </div>
@@ -97,7 +164,9 @@ function Login() {
 
             <div className="login-field">
               <div className="login-password-heading">
-                <label>Password</label>
+                <label htmlFor="login-password">
+                  Password
+                </label>
 
                 <button
                   type="button"
@@ -112,6 +181,7 @@ function Login() {
                 <LockKeyhole size={18} />
 
                 <input
+                  id="login-password"
                   type={showPassword ? "text" : "password"}
                   name="password"
                   placeholder="Enter your password"
@@ -124,7 +194,7 @@ function Login() {
                 <button
                   type="button"
                   className="login-password-toggle"
-                  onClick={() => setShowPassword(!showPassword)}
+                  onClick={() => setShowPassword((prev) => !prev)}
                   aria-label="Toggle password visibility"
                 >
                   {showPassword ? (
@@ -142,11 +212,14 @@ function Login() {
               </p>
             )}
 
-            <button type="submit" className="login-submit-btn">
-              Login to Account
-              <ArrowRight size={18} />
+            <button
+              type="submit"
+              className="login-submit-btn"
+              disabled={loading}
+            >
+              {loading ? "Logging in..." : "Login to Account"}
+              {!loading && <ArrowRight size={18} />}
             </button>
-
           </form>
 
           <div className="login-register-link">

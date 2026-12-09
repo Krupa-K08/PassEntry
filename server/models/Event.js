@@ -7,23 +7,25 @@ const eventSchema = new mongoose.Schema(
     title: {
       type: String,
       required: true,
-      trim: true
+      trim: true,
     },
 
     description: {
       type: String,
-      required: true
+      required: true,
+      trim: true,
     },
 
-    // Date and time of the event
+    // Date and time
     eventDate: {
       type: Date,
-      required: true
+      required: true,
     },
 
     venue: {
       type: String,
-      required: true
+      required: true,
+      trim: true,
     },
 
     // Ticket and registration details
@@ -31,100 +33,70 @@ const eventSchema = new mongoose.Schema(
       type: Number,
       required: true,
       min: 0,
-      default: 0
+      default: 0,
     },
 
     capacity: {
       type: Number,
       required: true,
-      min: 1
+      min: 1,
     },
+
+    registeredCount: {
+  type: Number,
+  default: 0,
+  min: 0,
+},
 
     posterUrl: {
       type: String,
-      default: ""
+      default: "",
     },
 
     // Event classification
     category: {
       type: String,
       enum: ["technical", "cultural", "workshop", "sports", "other"],
-      required: true
+      required: true,
     },
 
     organiserType: {
       type: String,
       enum: ["college_team", "club"],
-      required: true
+      required: true,
     },
 
     organiserName: {
       type: String,
-      required: true
+      required: true,
+      trim: true,
     },
 
     // Event structure
     structure: {
       type: String,
       enum: ["standalone", "multi_activity"],
-      default: "standalone"
+      default: "standalone",
     },
 
-    // Links an activity to its parent fest/event
+    // Parent fest for individual activities
     parentEvent: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Event",
-      default: null
+      default: null,
     },
 
-    // Publication and approval
+    // Secretary-controlled publication status
     status: {
       type: String,
       enum: ["draft", "published", "cancelled"],
-      default: "draft"
+      default: "draft",
     },
-
-    permissionLetterVerified: {
-      type: Boolean,
-      default: false
-    },
-
-    publishAt: {
-      type: Date
-    }
   },
   {
-    timestamps: true
+    timestamps: true,
   }
 );
-
-// Calculate publication date: one calendar month before the event
-eventSchema.pre("validate", function () {
-  if (!this.eventDate) return;
-
-  const eventDate = new Date(this.eventDate);
-
-  const year = eventDate.getUTCFullYear();
-  const month = eventDate.getUTCMonth();
-  const day = eventDate.getUTCDate();
-
-  // Handle month-end dates correctly
-  const targetMonth = new Date(Date.UTC(year, month - 1, 1));
-  const lastDay = new Date(
-    Date.UTC(targetMonth.getUTCFullYear(), targetMonth.getUTCMonth() + 1, 0)
-  ).getUTCDate();
-
-  this.publishAt = new Date(
-    Date.UTC(
-      targetMonth.getUTCFullYear(),
-      targetMonth.getUTCMonth(),
-      Math.min(day, lastDay),
-      eventDate.getUTCHours(),
-      eventDate.getUTCMinutes(),
-      eventDate.getUTCSeconds()
-    )
-  );
-});
 
 const Event = mongoose.model("Event", eventSchema);
 
