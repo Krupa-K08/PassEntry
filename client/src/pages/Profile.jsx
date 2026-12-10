@@ -300,7 +300,9 @@ function Profile() {
         <div className="profile-container">
 
           <div className="profile-heading">
-            <p className="profile-eyebrow">STUDENT ACCOUNT</p>
+            <p className="profile-eyebrow">
+  {user?.role === "secretary" ? "SECRETARY ACCOUNT" : "STUDENT ACCOUNT"}
+</p>
             <h1>My Profile</h1>
             <p>Manage your personal and academic information.</p>
           </div>
@@ -327,7 +329,9 @@ function Profile() {
               <p>{profile.email || "College Email Address"}</p>
             </div>
 
-            <span className="profile-status">STUDENT</span>
+            <span className="profile-status">
+  {user?.role === "secretary" ? "SECRETARY" : "STUDENT"}
+</span>
           </section>
 
           <form onSubmit={handleSave}>

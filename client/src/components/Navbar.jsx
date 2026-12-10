@@ -30,30 +30,22 @@ function Navbar() {
       </Link>
 
       <div className="nav-links">
-        <NavLink to="/" end>
-          Home
-        </NavLink>
+        <NavLink to="/" end>Home</NavLink>
 
-        {user && user.role === "student" && (
-          <NavLink to="/events">
-            Events
-          </NavLink>
+        {user?.role === "student" && (
+          <NavLink to="/events">Events</NavLink>
         )}
 
-        {user && user.role === "secretary" && (
-          <NavLink to="/secretary">
-            Dashboard
-          </NavLink>
+        {user?.role === "secretary" && (
+          <NavLink to="/secretary">Dashboard</NavLink>
         )}
 
         {user ? (
           <>
-            {user.role === "student" && (
-              <Link to="/profile" className="navbar-profile">
-                <UserCircle size={22} />
-                <span>Profile</span>
-              </Link>
-            )}
+            <Link to="/profile" className="navbar-profile">
+              <UserCircle size={22} />
+              <span>Profile</span>
+            </Link>
 
             <button
               type="button"
@@ -66,10 +58,7 @@ function Navbar() {
           </>
         ) : (
           <>
-            <Link to="/login" className="nav-login">
-              Login
-            </Link>
-
+            <Link to="/login" className="nav-login">Login</Link>
             <Link to="/register" className="nav-button">
               Get Started
             </Link>

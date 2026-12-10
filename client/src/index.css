@@ -1021,6 +1021,10 @@ a {
    SECRETARY DASHBOARD
 ========================================== */
 
+/* ==========================================
+   SECRETARY DASHBOARD
+========================================== */
+
 .secretary-page {
   min-height: 100vh;
   background: #151515;
@@ -1029,10 +1033,12 @@ a {
 
 .secretary-content {
   width: 100%;
-  max-width: 1450px;
+  max-width: 1600px;
   margin: 0 auto;
-  padding: 45px 6% 80px;
+  padding: 45px 4% 80px;
 }
+
+/* DASHBOARD HEADER */
 
 .secretary-heading,
 .secretary-events-heading,
@@ -1064,6 +1070,8 @@ a {
   color: #B5ADA5;
   font-size: 14px;
 }
+
+/* BUTTONS */
 
 .secretary-primary-btn,
 .secretary-secondary-btn,
@@ -1121,6 +1129,8 @@ a {
   background: #3A2421;
 }
 
+/* DASHBOARD STATISTICS */
+
 .secretary-stats {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -1160,6 +1170,8 @@ a {
   font-size: 25px;
 }
 
+/* ALERT MESSAGES */
+
 .secretary-alert {
   margin-bottom: 20px;
   padding: 13px 16px;
@@ -1178,6 +1190,8 @@ a {
   background: #203127;
   border: 1px solid #426A4C;
 }
+
+/* CREATE / EDIT EVENT FORM */
 
 .secretary-form-card {
   margin-bottom: 45px;
@@ -1229,22 +1243,80 @@ a {
   margin-top: 25px;
 }
 
+/* MULTI-ACTIVITY FORM */
+
+.secretary-activity-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 115px minmax(0, 1fr) 38px;
+  gap: 10px;
+  align-items: center;
+  margin-bottom: 10px;
+}
+
+.secretary-activity-row input {
+  min-width: 0;
+}
+
+.secretary-activity-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 0;
+  border-bottom: 1px solid #40352D;
+  color: #D6D0CA;
+  font-size: 12px;
+}
+
+.secretary-activity-item span:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.secretary-activity-item small {
+  color: #B5ADA5;
+}
+
+.secretary-activity-item span:last-child {
+  flex-shrink: 0;
+  color: #E6A36B;
+  font-weight: 700;
+}
+
+/* EVENTS SECTION */
+
 .secretary-events-heading {
   margin-bottom: 25px;
 }
 
+/* FOUR EVENT CARDS PER ROW ON DESKTOP */
+
 .secretary-events-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 22px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 18px;
+  width: 100%;
+  align-items: stretch;
 }
 
-.secretary-event-card {
+.secretary-events-grid > .secretary-event-card {
   min-width: 0;
+  width: 100%;
+}
+
+/* EVENT CARD */
+
+.secretary-event-card {
   overflow: hidden;
   border: 1px solid #40352D;
   border-radius: 12px;
   background: #242424;
+  transition: transform 0.2s ease, border-color 0.2s ease;
+}
+
+.secretary-event-card:hover {
+  transform: translateY(-3px);
+  border-color: #9B633D;
 }
 
 .secretary-event-image,
@@ -1259,13 +1331,14 @@ a {
 }
 
 .secretary-event-body {
-  padding: 18px;
+  padding: 16px;
 }
 
 .secretary-event-topline {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 10px;
   margin-bottom: 13px;
 }
@@ -1301,7 +1374,9 @@ a {
 
 .secretary-event-body h3 {
   margin-bottom: 8px;
-  font-size: 18px;
+  font-size: 17px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
 }
 
 .secretary-event-description {
@@ -1324,6 +1399,8 @@ a {
   display: flex;
   align-items: center;
   gap: 8px;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .secretary-event-meta svg {
@@ -1334,6 +1411,7 @@ a {
 .secretary-event-capacity {
   display: flex;
   justify-content: space-between;
+  gap: 8px;
   margin-top: 17px;
   padding: 13px 0;
   border-top: 1px solid #40352D;
@@ -1356,6 +1434,8 @@ a {
   font-size: 10px;
 }
 
+/* EMPTY STATE */
+
 .secretary-empty {
   padding: 60px 20px;
   text-align: center;
@@ -1376,6 +1456,11 @@ a {
   font-size: 13px;
 }
 
+/* ==========================================
+   RESPONSIVE DESIGN
+========================================== */
+
+/* Smaller laptops and tablets: TWO CARDS */
 @media (max-width: 1050px) {
   .secretary-events-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1384,8 +1469,14 @@ a {
   .secretary-stats {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+
+  .secretary-content {
+    padding-left: 5%;
+    padding-right: 5%;
+  }
 }
 
+/* Tablets and phones */
 @media (max-width: 650px) {
   .secretary-content {
     padding: 30px 5% 55px;
@@ -1396,8 +1487,7 @@ a {
     flex-direction: column;
   }
 
-  .secretary-form-grid,
-  .secretary-events-grid {
+  .secretary-form-grid {
     grid-template-columns: 1fr;
   }
 
@@ -1408,10 +1498,37 @@ a {
   .secretary-form-card {
     padding: 20px;
   }
+
+  .secretary-events-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .secretary-activity-row {
+    grid-template-columns: minmax(0, 1fr) 38px;
+  }
+
+  .secretary-activity-row input:nth-child(2),
+  .secretary-activity-row input:nth-child(3) {
+    grid-column: 1;
+  }
+
+  .secretary-activity-row button {
+    grid-column: 2;
+    grid-row: 1;
+  }
 }
 
+/* Small phones */
 @media (max-width: 420px) {
   .secretary-stats {
     grid-template-columns: 1fr;
+  }
+
+  .secretary-form-actions {
+    flex-direction: column;
+  }
+
+  .secretary-form-actions button {
+    width: 100%;
   }
 }

@@ -10,11 +10,14 @@ import {
   XCircle,
   RefreshCw,
   ClipboardList,
+  Trash2,
+  Search,
+  Minus,
+  IndianRupee,
 } from "lucide-react";
 
 import Navbar from "../components/Navbar";
-
-const API_URL = "http://localhost:5000/api/events";
+import API from "../api/axios";
 
 const emptyForm = {
   title: "",
@@ -28,21 +31,335 @@ const emptyForm = {
   organiserType: "college_team",
   organiserName: "",
   structure: "standalone",
-  parentEvent: "",
-  status: "draft",
+  activities: [],
 };
 
-const inputStyle = {
-  width: "100%",
-  padding: "12px 14px",
-  background: "#191919",
-  color: "#F5F1EB",
-  border: "1px solid #49382B",
-  borderRadius: "8px",
-  fontFamily: "inherit",
-  fontSize: "13px",
-  outline: "none",
-};
+const emptyActivity = () => ({
+  name: "",
+  ticketPrice: "0",
+});
+
+const styles = `
+.secretary-page {
+  min-height: 100vh;
+  background: #151515;
+  color: #F5F1EB;
+  font-family: 'DM Sans', sans-serif;
+}
+.secretary-content {
+  max-width: 1250px;
+  margin: auto;
+  padding: 48px 6% 80px;
+}
+.secretary-heading, .secretary-events-heading, .secretary-form-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+}
+.secretary-heading { margin-bottom: 32px; }
+.secretary-eyebrow {
+  color: #E6A36B;
+  font-size: 11px;
+  letter-spacing: 2px;
+  font-weight: 700;
+  margin: 0 0 9px;
+}
+.secretary-heading h1 {
+  font-size: clamp(26px, 4vw, 36px);
+  margin: 0 0 8px;
+}
+.secretary-heading p:last-child {
+  color: #B5ADA5;
+  margin: 0;
+  font-size: 14px;
+}
+.secretary-primary-btn, .secretary-secondary-btn,
+.secretary-cancel-btn, .secretary-refresh-btn,
+.secretary-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 8px;
+  padding: 11px 15px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: .2s ease;
+}
+.secretary-primary-btn {
+  background: #C47A45;
+  border: 1px solid #C47A45;
+  color: #151515;
+}
+.secretary-primary-btn:hover { background: #E6A36B; }
+.secretary-secondary-btn, .secretary-refresh-btn {
+  background: #242424;
+  color: #F5F1EB;
+  border: 1px solid #49382B;
+}
+.secretary-secondary-btn:hover, .secretary-refresh-btn:hover {
+  border-color: #C47A45;
+}
+.secretary-cancel-btn {
+  background: transparent;
+  color: #E58B80;
+  border: 1px solid #75423C;
+}
+.secretary-cancel-btn:hover { background: #38201E; }
+.secretary-primary-btn:disabled { opacity: .55; cursor: not-allowed; }
+.secretary-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 34px;
+}
+.secretary-stat-card {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  background: #242424;
+  border: 1px solid #382D25;
+  border-radius: 12px;
+  padding: 21px;
+}
+.secretary-stat-card > svg { color: #E6A36B; width: 23px; height: 23px; }
+.secretary-stat-card span {
+  display: block;
+  color: #B5ADA5;
+  font-size: 12px;
+  margin-bottom: 5px;
+}
+.secretary-stat-card strong { font-size: 24px; }
+.secretary-alert {
+  padding: 13px 16px;
+  border-radius: 8px;
+  margin: 0 0 20px;
+  font-size: 13px;
+}
+.secretary-alert.error { background: #38201E; color: #F2B4AA; border: 1px solid #75423C; }
+.secretary-alert.success { background: #1E3026; color: #B9E0C5; border: 1px solid #355A40; }
+.secretary-form-card {
+  background: #202020;
+  border: 1px solid #49382B;
+  border-radius: 14px;
+  padding: 26px;
+  margin-bottom: 38px;
+}
+.secretary-form-heading { margin-bottom: 24px; }
+.secretary-form-heading h2, .secretary-events-heading h2 {
+  margin: 0;
+  font-size: 22px;
+}
+.secretary-icon-btn {
+  background: transparent;
+  color: #B5ADA5;
+  border: 0;
+  padding: 7px;
+}
+.secretary-icon-btn:hover { color: #E6A36B; }
+.secretary-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 19px;
+}
+.secretary-form-grid label {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  color: #D9D0C7;
+  font-size: 12px;
+  font-weight: 600;
+}
+.secretary-full-width { grid-column: 1 / -1; }
+.secretary-input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 12px 14px;
+  background: #191919;
+  color: #F5F1EB;
+  border: 1px solid #49382B;
+  border-radius: 8px;
+  font: inherit;
+  font-size: 13px;
+  outline: none;
+}
+.secretary-input:focus { border-color: #C47A45; }
+.secretary-input::placeholder { color: #817970; }
+.secretary-input option { background: #191919; }
+.secretary-activity-panel {
+  grid-column: 1 / -1;
+  padding: 19px;
+  background: #191919;
+  border: 1px solid #49382B;
+  border-radius: 10px;
+}
+.secretary-activity-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.secretary-activity-heading h3 { margin: 0; font-size: 15px; }
+.secretary-activity-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 150px 38px;
+  gap: 10px;
+  align-items: center;
+  margin-bottom: 10px;
+}
+.secretary-activity-note {
+  color: #B5ADA5;
+  font-size: 11px;
+  margin: 12px 0 0;
+  line-height: 1.6;
+}
+.secretary-form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 25px;
+}
+.secretary-events-section { margin-top: 20px; }
+.secretary-events-heading { margin-bottom: 20px; }
+.secretary-tools {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+.secretary-search {
+  position: relative;
+  flex: 1;
+}
+.secretary-search svg {
+  position: absolute;
+  left: 13px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #B5ADA5;
+}
+.secretary-search input { padding-left: 40px; }
+.secretary-events-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+.secretary-event-card {
+  background: #242424;
+  border: 1px solid #382D25;
+  border-radius: 12px;
+  overflow: hidden;
+}
+.secretary-event-image, .secretary-event-placeholder {
+  width: 100%;
+  height: 175px;
+  object-fit: cover;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #191919;
+  color: #C47A45;
+}
+.secretary-event-body { padding: 19px; }
+.secretary-event-topline {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.secretary-status {
+  border-radius: 20px;
+  padding: 5px 10px;
+  font-size: 10px;
+  text-transform: capitalize;
+  font-weight: 700;
+}
+.secretary-status.draft { background: #3A3025; color: #E6A36B; }
+.secretary-status.published { background: #20372A; color: #9BD4AC; }
+.secretary-category { color: #B5ADA5; font-size: 11px; text-transform: capitalize; }
+.secretary-event-body h3 { margin: 0 0 8px; font-size: 19px; }
+.secretary-event-description {
+  color: #B5ADA5;
+  font-size: 12px;
+  line-height: 1.6;
+  margin: 0 0 15px;
+}
+.secretary-event-meta {
+  display: grid;
+  gap: 9px;
+  color: #D0C6BD;
+  font-size: 12px;
+  margin-bottom: 17px;
+}
+.secretary-event-meta span { display: flex; align-items: center; gap: 8px; }
+.secretary-event-meta svg { color: #E6A36B; flex-shrink: 0; }
+.secretary-event-capacity {
+  display: flex;
+  justify-content: space-between;
+  color: #B5ADA5;
+  font-size: 12px;
+  border-top: 1px solid #40352D;
+  padding-top: 14px;
+}
+.secretary-event-capacity strong { color: #F5F1EB; }
+.secretary-activities-list {
+  margin-top: 15px;
+  border-top: 1px solid #40352D;
+  padding-top: 13px;
+}
+.secretary-activities-list h4 {
+  margin: 0 0 10px;
+  font-size: 12px;
+  color: #E6A36B;
+}
+.secretary-activity-item {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  color: #D0C6BD;
+  font-size: 12px;
+  padding: 6px 0;
+}
+.secretary-activity-item span:last-child { color: #E6A36B; white-space: nowrap; }
+.secretary-event-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 18px;
+}
+.secretary-event-actions button { padding: 9px 11px; font-size: 11px; }
+.secretary-empty {
+  text-align: center;
+  padding: 55px 20px;
+  color: #B5ADA5;
+  background: #202020;
+  border: 1px dashed #49382B;
+  border-radius: 12px;
+}
+.secretary-empty svg { color: #C47A45; }
+.secretary-empty h3 { color: #F5F1EB; margin-bottom: 7px; }
+.secretary-empty p { font-size: 13px; }
+@media (max-width: 760px) {
+  .secretary-content { padding: 32px 5% 60px; }
+  .secretary-stats { grid-template-columns: 1fr 1fr; }
+  .secretary-events-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 520px) {
+  .secretary-heading { align-items: flex-start; flex-direction: column; }
+  .secretary-form-grid { grid-template-columns: 1fr; }
+  .secretary-full-width, .secretary-activity-panel { grid-column: auto; }
+  .secretary-activity-row { grid-template-columns: 1fr 105px 34px; }
+  .secretary-form-card { padding: 18px; }
+  .secretary-stats { gap: 10px; }
+  .secretary-stat-card { padding: 15px; }
+  .secretary-events-heading { align-items: flex-start; }
+  .secretary-tools { flex-direction: column; }
+}
+`;
 
 function SecretaryDashboard() {
   const navigate = useNavigate();
@@ -63,9 +380,15 @@ function SecretaryDashboard() {
 
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState(null);
-  const [form, setForm] = useState(emptyForm);
+  const [form, setForm] = useState({ ...emptyForm });
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all");
 
-  const token = localStorage.getItem("token");
+  const authConfig = () => ({
+    headers: {
+      Authorization: `Bearer ${localStorage.getItem("token")}`,
+    },
+  });
 
   const logout = () => {
     localStorage.removeItem("token");
@@ -78,25 +401,20 @@ function SecretaryDashboard() {
     setError("");
 
     try {
-      const response = await fetch(`${API_URL}/manage`, {
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      });
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.message || "Unable to fetch events.");
-      }
-
-      setEvents(data.events || []);
+      const response = await API.get("/api/events/manage", authConfig());
+      setEvents(response.data.events || []);
     } catch (err) {
-      setError(err.message || "Unable to connect to the server.");
+      const status = err.response?.status;
+
+      if (status === 401 || status === 403) {
+        setError("Your session is invalid or expired. Please log in again.");
+      } else {
+        setError(err.response?.data?.message || "Unable to load events.");
+      }
     } finally {
       setLoading(false);
     }
-  }, [token]);
+  }, []);
 
   useEffect(() => {
     loadEvents();
@@ -104,27 +422,49 @@ function SecretaryDashboard() {
 
   const updateField = (e) => {
     const { name, value } = e.target;
+    setForm((previous) => ({ ...previous, [name]: value }));
+  };
+
+  const updateActivity = (index, field, value) => {
     setForm((previous) => ({
       ...previous,
-      [name]: value,
+      activities: previous.activities.map((activity, i) =>
+        i === index ? { ...activity, [field]: value } : activity
+      ),
+    }));
+  };
+
+  const addActivity = () => {
+    setForm((previous) => ({
+      ...previous,
+      activities: [...previous.activities, emptyActivity()],
+    }));
+  };
+
+  const removeActivity = (index) => {
+    setForm((previous) => ({
+      ...previous,
+      activities: previous.activities.filter((_, i) => i !== index),
     }));
   };
 
   const openCreateForm = () => {
     setEditingId(null);
-    setForm({ ...emptyForm });
-    setMessage("");
+    setForm({
+      ...emptyForm,
+      activities: [],
+    });
     setError("");
+    setMessage("");
     setShowForm(true);
+    window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   const openEditForm = (event) => {
     const localDate = new Date(event.eventDate);
     const dateValue = new Date(
       localDate.getTime() - localDate.getTimezoneOffset() * 60000
-    )
-      .toISOString()
-      .slice(0, 16);
+    ).toISOString().slice(0, 16);
 
     setEditingId(event._id);
     setForm({
@@ -139,12 +479,15 @@ function SecretaryDashboard() {
       organiserType: event.organiserType || "college_team",
       organiserName: event.organiserName || "",
       structure: event.structure || "standalone",
-      parentEvent: event.parentEvent || "",
-      status: event.status || "draft",
+      activities: (event.activities || []).map((activity) => ({
+        _id: activity._id,
+        name: activity.title || "",
+        ticketPrice: String(activity.ticketPrice ?? 0),
+      })),
     });
 
-    setMessage("");
     setError("");
+    setMessage("");
     setShowForm(true);
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
@@ -152,7 +495,7 @@ function SecretaryDashboard() {
   const closeForm = () => {
     setShowForm(false);
     setEditingId(null);
-    setForm({ ...emptyForm });
+    setForm({ ...emptyForm, activities: [] });
   };
 
   const handleSubmit = async (e) => {
@@ -169,9 +512,29 @@ function SecretaryDashboard() {
       return;
     }
 
-    if (!Number.isFinite(Number(form.ticketPrice)) || Number(form.ticketPrice) < 0) {
+    if (
+      form.structure === "standalone" &&
+      (!Number.isFinite(Number(form.ticketPrice)) || Number(form.ticketPrice) < 0)
+    ) {
       setError("Enter a valid ticket price.");
       return;
+    }
+
+    if (form.structure === "multi_activity") {
+      if (form.activities.length === 0) {
+        setError("Please add at least one activity.");
+        return;
+      }
+
+      if (form.activities.some(
+        (activity) =>
+          !activity.name.trim() ||
+          !Number.isFinite(Number(activity.ticketPrice)) ||
+          Number(activity.ticketPrice) < 0
+      )) {
+        setError("Enter a name and valid ticket price for every activity.");
+        return;
+      }
     }
 
     const payload = {
@@ -179,15 +542,22 @@ function SecretaryDashboard() {
       description: form.description.trim(),
       eventDate: form.eventDate,
       venue: form.venue.trim(),
-      ticketPrice: Number(form.ticketPrice),
+      ticketPrice: form.structure === "multi_activity"
+        ? 0
+        : Number(form.ticketPrice),
       capacity: Number(form.capacity),
       posterUrl: form.posterUrl.trim(),
       category: form.category,
       organiserType: form.organiserType,
       organiserName: form.organiserName.trim(),
       structure: form.structure,
-      parentEvent: form.parentEvent.trim() || null,
-      ...(!editingId && { status: form.status }),
+      ...(form.structure === "multi_activity" && {
+        activities: form.activities.map((activity) => ({
+          ...(activity._id && { _id: activity._id }),
+          name: activity.name.trim(),
+          ticketPrice: Number(activity.ticketPrice),
+        })),
+      }),
     };
 
     setSaving(true);
@@ -195,75 +565,65 @@ function SecretaryDashboard() {
     setMessage("");
 
     try {
-      const response = await fetch(
-        editingId ? `${API_URL}/${editingId}` : API_URL,
-        {
-          method: editingId ? "PUT" : "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify(payload),
-        }
-      );
+      const response = editingId
+        ? await API.put(`/api/events/${editingId}`, payload, authConfig())
+        : await API.post("/api/events", payload, authConfig());
 
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(
-          data.message ||
-          data.errors?.join(", ") ||
-          "Unable to save the event."
-        );
-      }
-
-      setMessage(data.message || "Event saved successfully.");
+      setMessage(response.data.message || "Event saved successfully.");
       closeForm();
       await loadEvents();
     } catch (err) {
-      setError(err.message || "Unable to save event.");
+      setError(
+        err.response?.data?.message ||
+        err.response?.data?.errors?.join(", ") ||
+        "Unable to save the event."
+      );
     } finally {
       setSaving(false);
     }
   };
 
   const performAction = async (eventId, action) => {
-    const actionLabel = action === "publish" ? "publish" : "cancel";
+    const event = events.find((item) => item._id === eventId);
 
-    if (
-      action === "cancel" &&
-      !window.confirm("Are you sure you want to cancel this event?")
-    ) {
-      return;
+    if (action === "cancel") {
+      const confirmed = window.confirm(
+        `Permanently delete "${event?.title || "this event"}" and all its activities? This cannot be undone.`
+      );
+
+      if (!confirmed) return;
     }
 
     setError("");
     setMessage("");
 
     try {
-      const response = await fetch(`${API_URL}/${eventId}/${action}`, {
-        method: "PATCH",
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      });
+      const response = await API.patch(
+        `/api/events/${eventId}/${action}`,
+        {},
+        authConfig()
+      );
 
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.message || `Unable to ${actionLabel} event.`);
-      }
-
-      setMessage(data.message || `Event ${actionLabel} action successful.`);
+      setMessage(response.data.message || "Action completed successfully.");
       await loadEvents();
     } catch (err) {
-      setError(err.message || `Unable to ${actionLabel} event.`);
+      setError(err.response?.data?.message || "Unable to complete this action.");
     }
   };
 
   const publishedCount = events.filter((event) => event.status === "published").length;
   const draftCount = events.filter((event) => event.status === "draft").length;
-  const cancelledCount = events.filter((event) => event.status === "cancelled").length;
+
+  const filteredEvents = events.filter((event) => {
+    const matchesSearch =
+      event.title.toLowerCase().includes(search.toLowerCase()) ||
+      event.organiserName?.toLowerCase().includes(search.toLowerCase());
+
+    const matchesStatus =
+      statusFilter === "all" || event.status === statusFilter;
+
+    return matchesSearch && matchesStatus;
+  });
 
   const formatDate = (date) =>
     new Date(date).toLocaleString("en-IN", {
@@ -276,6 +636,7 @@ function SecretaryDashboard() {
 
   return (
     <div className="secretary-page">
+      <style>{styles}</style>
       <Navbar user={user} onLogout={logout} />
 
       <main className="secretary-content">
@@ -319,14 +680,6 @@ function SecretaryDashboard() {
               <strong>{draftCount}</strong>
             </div>
           </div>
-
-          <div className="secretary-stat-card">
-            <XCircle />
-            <div>
-              <span>Cancelled</span>
-              <strong>{cancelledCount}</strong>
-            </div>
-          </div>
         </section>
 
         {showForm && (
@@ -339,7 +692,12 @@ function SecretaryDashboard() {
                 <h2>{editingId ? "Edit Event" : "Create an Event"}</h2>
               </div>
 
-              <button className="secretary-icon-btn" onClick={closeForm} type="button">
+              <button
+                className="secretary-icon-btn"
+                onClick={closeForm}
+                type="button"
+                aria-label="Close form"
+              >
                 <XCircle size={21} />
               </button>
             </div>
@@ -349,7 +707,7 @@ function SecretaryDashboard() {
                 <label>
                   Event Title *
                   <input
-                    style={inputStyle}
+                    className="secretary-input"
                     name="title"
                     value={form.title}
                     onChange={updateField}
@@ -360,7 +718,7 @@ function SecretaryDashboard() {
                 <label>
                   Venue *
                   <input
-                    style={inputStyle}
+                    className="secretary-input"
                     name="venue"
                     value={form.venue}
                     onChange={updateField}
@@ -371,7 +729,8 @@ function SecretaryDashboard() {
                 <label className="secretary-full-width">
                   Description *
                   <textarea
-                    style={{ ...inputStyle, minHeight: "100px", resize: "vertical" }}
+                    className="secretary-input"
+                    style={{ minHeight: 95, resize: "vertical" }}
                     name="description"
                     value={form.description}
                     onChange={updateField}
@@ -382,7 +741,7 @@ function SecretaryDashboard() {
                 <label>
                   Event Date & Time *
                   <input
-                    style={inputStyle}
+                    className="secretary-input"
                     type="datetime-local"
                     name="eventDate"
                     value={form.eventDate}
@@ -394,7 +753,7 @@ function SecretaryDashboard() {
                 <label>
                   Organiser Name *
                   <input
-                    style={inputStyle}
+                    className="secretary-input"
                     name="organiserName"
                     value={form.organiserName}
                     onChange={updateField}
@@ -403,36 +762,13 @@ function SecretaryDashboard() {
                 </label>
 
                 <label>
-                  Ticket Price (₹) *
-                  <input
-                    style={inputStyle}
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    name="ticketPrice"
-                    value={form.ticketPrice}
-                    onChange={updateField}
-                    required
-                  />
-                </label>
-
-                <label>
-                  Registration Capacity *
-                  <input
-                    style={inputStyle}
-                    type="number"
-                    min="1"
-                    step="1"
-                    name="capacity"
-                    value={form.capacity}
-                    onChange={updateField}
-                    required
-                  />
-                </label>
-
-                <label>
                   Category *
-                  <select style={inputStyle} name="category" value={form.category} onChange={updateField}>
+                  <select
+                    className="secretary-input"
+                    name="category"
+                    value={form.category}
+                    onChange={updateField}
+                  >
                     <option value="technical">Technical</option>
                     <option value="cultural">Cultural</option>
                     <option value="workshop">Workshop</option>
@@ -443,7 +779,12 @@ function SecretaryDashboard() {
 
                 <label>
                   Organiser Type *
-                  <select style={inputStyle} name="organiserType" value={form.organiserType} onChange={updateField}>
+                  <select
+                    className="secretary-input"
+                    name="organiserType"
+                    value={form.organiserType}
+                    onChange={updateField}
+                  >
                     <option value="college_team">College Team</option>
                     <option value="club">Club</option>
                   </select>
@@ -451,27 +792,117 @@ function SecretaryDashboard() {
 
                 <label>
                   Event Structure *
-                  <select style={inputStyle} name="structure" value={form.structure} onChange={updateField}>
+                  <select
+                    className="secretary-input"
+                    name="structure"
+                    value={form.structure}
+                    onChange={(e) => {
+                      const value = e.target.value;
+                      setForm((previous) => ({
+                        ...previous,
+                        structure: value,
+                        activities: value === "multi_activity"
+                          ? (previous.activities.length
+                              ? previous.activities
+                              : [emptyActivity()])
+                          : [],
+                      }));
+                    }}
+                  >
                     <option value="standalone">Standalone Event</option>
-                    <option value="multi_activity">Multi-activity Parent Event</option>
+                    <option value="multi_activity">Multi-activity Event</option>
                   </select>
                 </label>
 
+                {form.structure === "standalone" ? (
+                  <label>
+                    Ticket Price (₹) *
+                    <input
+                      className="secretary-input"
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      name="ticketPrice"
+                      value={form.ticketPrice}
+                      onChange={updateField}
+                      required
+                    />
+                  </label>
+                ) : (
+                  <div className="secretary-activity-panel">
+                    <div className="secretary-activity-heading">
+                      <h3>Activities & Ticket Prices</h3>
+                      <button
+                        type="button"
+                        className="secretary-secondary-btn"
+                        onClick={addActivity}
+                      >
+                        <Plus size={14} /> Add Activity
+                      </button>
+                    </div>
+
+                    {form.activities.map((activity, index) => (
+                      <div className="secretary-activity-row" key={activity._id || index}>
+                        <input
+                          className="secretary-input"
+                          placeholder={`Activity ${index + 1} name`}
+                          value={activity.name}
+                          onChange={(e) =>
+                            updateActivity(index, "name", e.target.value)
+                          }
+                          required
+                        />
+
+                        <input
+                          className="secretary-input"
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          placeholder="Price (₹)"
+                          value={activity.ticketPrice}
+                          onChange={(e) =>
+                            updateActivity(index, "ticketPrice", e.target.value)
+                          }
+                          required
+                        />
+
+                        <button
+                          type="button"
+                          className="secretary-icon-btn"
+                          onClick={() => removeActivity(index)}
+                          aria-label={`Remove activity ${index + 1}`}
+                          title="Remove activity"
+                        >
+                          <Minus size={18} />
+                        </button>
+                      </div>
+                    ))}
+
+                    <p className="secretary-activity-note">
+                      All activities share the main event's date, venue and registration capacity.
+                      Each activity has its own name and ticket price.
+                    </p>
+                  </div>
+                )}
+
                 <label>
-                  Parent Event ID (optional)
+                  Registration Capacity *
                   <input
-                    style={inputStyle}
-                    name="parentEvent"
-                    value={form.parentEvent}
+                    className="secretary-input"
+                    type="number"
+                    min="1"
+                    step="1"
+                    name="capacity"
+                    value={form.capacity}
                     onChange={updateField}
-                    placeholder="Only for an activity under a parent event"
+                    required
                   />
                 </label>
 
                 <label className="secretary-full-width">
                   Poster Image URL (optional)
                   <input
-                    style={inputStyle}
+                    className="secretary-input"
                     type="url"
                     name="posterUrl"
                     value={form.posterUrl}
@@ -479,24 +910,22 @@ function SecretaryDashboard() {
                     placeholder="https://..."
                   />
                 </label>
-
-                {!editingId && (
-                  <label>
-                    Initial Status
-                    <select style={inputStyle} name="status" value={form.status} onChange={updateField}>
-                      <option value="draft">Save as Draft</option>
-                      <option value="published">Publish Immediately</option>
-                    </select>
-                  </label>
-                )}
               </div>
 
               <div className="secretary-form-actions">
-                <button type="button" className="secretary-secondary-btn" onClick={closeForm}>
+                <button
+                  type="button"
+                  className="secretary-secondary-btn"
+                  onClick={closeForm}
+                >
                   Cancel
                 </button>
 
-                <button type="submit" className="secretary-primary-btn" disabled={saving}>
+                <button
+                  type="submit"
+                  className="secretary-primary-btn"
+                  disabled={saving}
+                >
                   {saving ? "Saving..." : editingId ? "Save Changes" : "Create Event"}
                 </button>
               </div>
@@ -517,17 +946,44 @@ function SecretaryDashboard() {
             </button>
           </div>
 
+          <div className="secretary-tools">
+            <div className="secretary-search">
+              <Search size={16} />
+              <input
+                className="secretary-input"
+                placeholder="Search events or organisers..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+            </div>
+
+            <select
+              className="secretary-input"
+              style={{ maxWidth: 165 }}
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+            >
+              <option value="all">All Events</option>
+              <option value="published">Published</option>
+              <option value="draft">Drafts</option>
+            </select>
+          </div>
+
           {loading ? (
             <p className="secretary-empty">Loading events...</p>
-          ) : events.length === 0 ? (
+          ) : filteredEvents.length === 0 ? (
             <div className="secretary-empty">
               <CalendarDays size={35} />
-              <h3>No events yet</h3>
-              <p>Create your first event to get started.</p>
+              <h3>{events.length ? "No matching events" : "No events yet"}</h3>
+              <p>
+                {events.length
+                  ? "Try another search or filter."
+                  : "Create your first event to get started."}
+              </p>
             </div>
           ) : (
             <div className="secretary-events-grid">
-              {events.map((event) => (
+              {filteredEvents.map((event) => (
                 <article className="secretary-event-card" key={event._id}>
                   {event.posterUrl ? (
                     <img
@@ -547,7 +1003,9 @@ function SecretaryDashboard() {
                         {event.status}
                       </span>
                       <span className="secretary-category">
-                        {event.category}
+                        {event.structure === "multi_activity"
+                          ? "Multi-activity"
+                          : event.category}
                       </span>
                     </div>
 
@@ -557,26 +1015,45 @@ function SecretaryDashboard() {
                     </p>
 
                     <div className="secretary-event-meta">
-                      <span><CalendarDays size={14} /> {formatDate(event.eventDate)}</span>
-                      <span><MapPin size={14} /> {event.venue}</span>
+                      <span>
+                        <CalendarDays size={14} />
+                        {formatDate(event.eventDate)}
+                      </span>
+                      <span>
+                        <MapPin size={14} />
+                        {event.venue}
+                      </span>
                     </div>
 
-                    <div className="secretary-event-capacity">
-                      <span>Registrations</span>
-                      <strong>
-                        {event.registeredCount || 0} / {event.capacity}
-                      </strong>
+                    {event.structure === "multi_activity" ? (
+                      <div className="secretary-activities-list">
+                        <h4>Activities ({event.activities?.length || 0})</h4>
+                        {(event.activities || []).map((activity) => (
+                          <div className="secretary-activity-item" key={activity._id}>
+                            <span>{activity.title}</span>
+                            <span>₹{activity.ticketPrice}</span>
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="secretary-event-capacity">
+                        <span>Ticket Price</span>
+                        <strong>₹{event.ticketPrice}</strong>
+                      </div>
+                    )}
+
+                    <div className="secretary-event-capacity" style={{ marginTop: 13 }}>
+                      <span>Registration Capacity</span>
+                      <strong>{event.capacity}</strong>
                     </div>
 
                     <div className="secretary-event-actions">
-                      {event.status !== "cancelled" && (
-                        <button
-                          className="secretary-secondary-btn"
-                          onClick={() => openEditForm(event)}
-                        >
-                          <Pencil size={14} /> Edit
-                        </button>
-                      )}
+                      <button
+                        className="secretary-secondary-btn"
+                        onClick={() => openEditForm(event)}
+                      >
+                        <Pencil size={14} /> Edit
+                      </button>
 
                       {event.status === "draft" && (
                         <button
@@ -587,14 +1064,12 @@ function SecretaryDashboard() {
                         </button>
                       )}
 
-                      {event.status !== "cancelled" && (
-                        <button
-                          className="secretary-cancel-btn"
-                          onClick={() => performAction(event._id, "cancel")}
-                        >
-                          Cancel
-                        </button>
-                      )}
+                      <button
+                        className="secretary-cancel-btn"
+                        onClick={() => performAction(event._id, "cancel")}
+                      >
+                        <Trash2 size={14} /> Delete
+                      </button>
                     </div>
                   </div>
                 </article>

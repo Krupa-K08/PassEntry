@@ -17,6 +17,7 @@ import Navbar from "../components/Navbar";
 import "./Register.css";
 
 const API_URL = "http://localhost:5000/api/auth";
+const SECRETARY_EMAIL = "secretary@tcetmumbai.in";
 
 const programmes = [
   "B.E. Computer Engineering",
@@ -64,17 +65,24 @@ function Register() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+
     if (loading) return;
 
     const password = formData.password;
     const email = formData.email.trim().toLowerCase();
 
-    if (!/^\d{10}@tcetmumbai\.in$/.test(email)) {
-      setMessage("Enter your 10-digit college ID followed by @tcetmumbai.in.");
+    const isSecretaryEmail = email === SECRETARY_EMAIL;
+    const isStudentEmail =
+      /^\d{10}@tcetmumbai\.in$/.test(email);
+
+    if (!isSecretaryEmail && !isStudentEmail) {
+      setMessage(
+        "Enter your valid TCET college email address."
+      );
       return;
     }
 
-    if (password.length < 8) {
+    if (!password || password.length < 8) {
       setMessage("Password must contain at least 8 characters.");
       return;
     }
@@ -121,7 +129,9 @@ function Register() {
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.message || "Registration failed. Please try again.");
+        throw new Error(
+          data.message || "Registration failed. Please try again."
+        );
       }
 
       navigate("/verify-email", {
@@ -131,9 +141,11 @@ function Register() {
           message: data.message || "Registration successful.",
         },
       });
+
     } catch (error) {
       setMessage(
-        error.message || "Unable to connect to the server. Please try again."
+        error.message ||
+          "Unable to connect to the server. Please try again."
       );
     } finally {
       setLoading(false);
@@ -151,7 +163,9 @@ function Register() {
               JOIN THE CAMPUS EXPERIENCE
             </span>
 
-            <h1>Create your account<span>.</span></h1>
+            <h1>
+              Create your account<span>.</span>
+            </h1>
 
             <p>
               Sign up with your college details to discover,
@@ -161,10 +175,13 @@ function Register() {
 
           <form onSubmit={handleSubmit}>
             <div className="register-form-grid">
+
               <div className="register-field">
                 <label>Full Name</label>
+
                 <div className="register-input-wrapper">
                   <UserRound size={18} />
+
                   <input
                     type="text"
                     name="name"
@@ -179,12 +196,14 @@ function Register() {
 
               <div className="register-field">
                 <label>College Email ID</label>
+
                 <div className="register-input-wrapper">
                   <Mail size={18} />
+
                   <input
                     type="email"
                     name="email"
-                    placeholder="1234567890@tcetmumbai.in"
+                    placeholder="Your college email address"
                     value={formData.email}
                     onChange={handleChange}
                     autoComplete="email"
@@ -195,8 +214,10 @@ function Register() {
 
               <div className="register-field">
                 <label>Roll Number</label>
+
                 <div className="register-input-wrapper">
                   <Hash size={18} />
+
                   <input
                     type="text"
                     name="rollNumber"
@@ -210,8 +231,10 @@ function Register() {
 
               <div className="register-field">
                 <label>Academic Year</label>
+
                 <div className="register-input-wrapper">
                   <GraduationCap size={18} />
+
                   <select
                     name="academicYear"
                     value={formData.academicYear}
@@ -229,8 +252,10 @@ function Register() {
 
               <div className="register-field full-width">
                 <label>Programme / Department</label>
+
                 <div className="register-input-wrapper">
                   <GitBranch size={18} />
+
                   <select
                     name="branch"
                     value={formData.branch}
@@ -238,6 +263,7 @@ function Register() {
                     required
                   >
                     <option value="">Select your programme</option>
+
                     {programmes.map((programme) => (
                       <option key={programme} value={programme}>
                         {programme}
@@ -249,8 +275,10 @@ function Register() {
 
               <div className="register-field">
                 <label>Password</label>
+
                 <div className="register-input-wrapper">
                   <LockKeyhole size={18} />
+
                   <input
                     type={showPassword ? "text" : "password"}
                     name="password"
@@ -261,21 +289,28 @@ function Register() {
                     minLength={8}
                     required
                   />
+
                   <button
                     type="button"
                     className="password-toggle"
-                    onClick={() => setShowPassword(!showPassword)}
+                    onClick={() => setShowPassword((prev) => !prev)}
                     aria-label="Toggle password visibility"
                   >
-                    {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                    {showPassword ? (
+                      <EyeOff size={18} />
+                    ) : (
+                      <Eye size={18} />
+                    )}
                   </button>
                 </div>
               </div>
 
               <div className="register-field">
                 <label>Confirm Password</label>
+
                 <div className="register-input-wrapper">
                   <LockKeyhole size={18} />
+
                   <input
                     type={showConfirmPassword ? "text" : "password"}
                     name="confirmPassword"
@@ -286,11 +321,12 @@ function Register() {
                     minLength={8}
                     required
                   />
+
                   <button
                     type="button"
                     className="password-toggle"
                     onClick={() =>
-                      setShowConfirmPassword(!showConfirmPassword)
+                      setShowConfirmPassword((prev) => !prev)
                     }
                     aria-label="Toggle confirm password visibility"
                   >
@@ -302,6 +338,7 @@ function Register() {
                   </button>
                 </div>
               </div>
+
             </div>
 
             <p className="register-password-hint">

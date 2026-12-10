@@ -96,10 +96,10 @@ function Login() {
 
       // Redirect based on the role stored in MongoDB.
       if (student.role === "secretary") {
-        navigate("/secretary", { replace: true });
-      } else {
-        navigate("/events", { replace: true });
-      }
+  navigate("/secretary");
+} else {
+  navigate("/events");
+}
     } catch (error) {
       console.error("Login error:", error);
       setMessage(

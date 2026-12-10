@@ -9,6 +9,7 @@ import VerifyEmail from "./pages/VerifyEmail";
 import Profile from "./pages/Profile";
 import SecretaryDashboard from "./pages/SecretaryDashboard";
 
+// Checks whether the user is logged in and has the correct role
 function RoleRoute({ requiredRole, children }) {
   const token = localStorage.getItem("token");
   const storedUser = localStorage.getItem("student");
@@ -44,11 +45,11 @@ function App() {
     <BrowserRouter>
       <Routes>
         <Route path="/" element={<Home />} />
-
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
         <Route path="/verify-email" element={<VerifyEmail />} />
 
+        {/* Only students can access Events */}
         <Route
           path="/events"
           element={
@@ -58,6 +59,7 @@ function App() {
           }
         />
 
+        {/* Only secretaries can access Secretary Dashboard */}
         <Route
           path="/secretary"
           element={
@@ -67,12 +69,11 @@ function App() {
           }
         />
 
+        {/* Both students and secretaries can access Profile */}
         <Route
           path="/profile"
           element={
-            <RoleRoute requiredRole="student">
-              <Profile />
-            </RoleRoute>
+            <ProfileRoute />
           }
         />
 
@@ -80,6 +81,18 @@ function App() {
       </Routes>
     </BrowserRouter>
   );
+}
+
+// Profile is accessible to either logged-in role
+function ProfileRoute() {
+  const token = localStorage.getItem("token");
+  const student = localStorage.getItem("student");
+
+  if (!token || !student) {
+    return <Navigate to="/login" replace />;
+  }
+
+  return <Profile />;
 }
 
 export default App;
