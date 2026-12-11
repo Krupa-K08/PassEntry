@@ -7,6 +7,7 @@ const jwt = require("jsonwebtoken");
 const MAX_OTP_ATTEMPTS = 3;
 const OTP_EXPIRY = 2 * 60 * 1000;
 const RESEND_COOLDOWN = 60 * 1000;
+const SECRETARY_EMAIL = "secretary@tcetmumbai.in";
 
 const branches = [
   "B.E. Computer Engineering",
@@ -38,8 +39,9 @@ const isStrongPassword = (password) =>
   /[A-Z]/.test(password) &&
   /[a-z]/.test(password) &&
   /\d/.test(password);
-  
-// REGISTER STUDENT
+
+
+// REGISTER STUDENT OR SECRETARY
 const registerStudent = async (req, res) => {
   try {
     const {
@@ -71,7 +73,11 @@ const registerStudent = async (req, res) => {
 
     const normalizedEmail = email.trim().toLowerCase();
 
-    if (!/^\d{10}@tcetmumbai\.in$/.test(normalizedEmail)) {
+    const isSecretaryEmail = normalizedEmail === SECRETARY_EMAIL;
+    const isStudentEmail =
+      /^\d{10}@tcetmumbai\.in$/.test(normalizedEmail);
+
+    if (!isSecretaryEmail && !isStudentEmail) {
       return res.status(400).json({
         message: "Please use your valid college email address.",
       });
@@ -116,6 +122,11 @@ const registerStudent = async (req, res) => {
       academicYear,
       branch,
       password: hashedPassword,
+
+      // Assign role automatically using the reserved email.
+      role: isSecretaryEmail ? "secretary" : "student",
+
+      isVerified: false,
       otpHash: await bcrypt.hash(otp, 10),
       otpExpiresAt: new Date(Date.now() + OTP_EXPIRY),
       otpAttempts: 0,
@@ -146,6 +157,7 @@ const registerStudent = async (req, res) => {
     });
   }
 };
+
 
 // VERIFY EMAIL OTP
 const verifyOTP = async (req, res) => {
@@ -189,6 +201,7 @@ const verifyOTP = async (req, res) => {
       student.otpExpiresAt = undefined;
       student.otpAttempts = 0;
       student.otpPurpose = undefined;
+
       await student.save();
 
       return res.status(400).json({
@@ -248,6 +261,7 @@ const verifyOTP = async (req, res) => {
   }
 };
 
+
 // RESEND EMAIL VERIFICATION OTP
 const resendOTP = async (req, res) => {
   try {
@@ -261,7 +275,9 @@ const resendOTP = async (req, res) => {
 
     const student = await Student.findOne({
       email: email.trim().toLowerCase(),
-    }).select("+otpHash +otpExpiresAt +otpAttempts +otpLastSentAt +otpPurpose");
+    }).select(
+      "+otpHash +otpExpiresAt +otpAttempts +otpLastSentAt +otpPurpose"
+    );
 
     if (!student) {
       return res.status(404).json({
@@ -322,8 +338,8 @@ const resendOTP = async (req, res) => {
   }
 };
 
-// STUDENT LOGIN
 
+// LOGIN STUDENT OR SECRETARY
 const loginStudent = async (req, res) => {
   try {
     const { email, password } = req.body;
@@ -341,7 +357,11 @@ const loginStudent = async (req, res) => {
 
     const normalizedEmail = email.trim().toLowerCase();
 
-    if (!/^\d{10}@tcetmumbai\.in$/.test(normalizedEmail)) {
+    const isSecretaryEmail = normalizedEmail === SECRETARY_EMAIL;
+    const isStudentEmail =
+      /^\d{10}@tcetmumbai\.in$/.test(normalizedEmail);
+
+    if (!isSecretaryEmail && !isStudentEmail) {
       return res.status(400).json({
         message: "Please use your valid college email address.",
       });
@@ -360,6 +380,15 @@ const loginStudent = async (req, res) => {
     if (!student) {
       return res.status(401).json({
         message: "Invalid email or password.",
+      });
+    }
+
+    if (
+      (isSecretaryEmail && student.role !== "secretary") ||
+      (!isSecretaryEmail && student.role === "secretary")
+    ) {
+      return res.status(403).json({
+        message: "Account role configuration is invalid. Please contact support.",
       });
     }
 
@@ -408,6 +437,7 @@ const loginStudent = async (req, res) => {
     });
   }
 };
+
 
 module.exports = {
   registerStudent,

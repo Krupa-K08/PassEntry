@@ -1,5 +1,6 @@
 
 import { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   CalendarDays,
   MapPin,
@@ -17,24 +18,28 @@ const categories = [
   "Technical",
   "Cultural",
   "Workshop",
-  "Competition",
+  "Sports",
+  "Other",
 ];
 
 const eventTypes = ["All", "College Fest", "Club Event"];
 
 function Events() {
+  const navigate = useNavigate();
+
   const [eventsData, setEventsData] = useState([]);
   const [activeCategory, setActiveCategory] = useState("All Events");
   const [activeType, setActiveType] = useState("All");
+  const [searchQuery, setSearchQuery] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  // Fetch events from the backend
+  // Fetch published upcoming events
   useEffect(() => {
     const fetchEvents = async () => {
       try {
         const response = await API.get("/api/events");
-        setEventsData(response.data.events);
+        setEventsData(response.data.events || []);
       } catch (err) {
         console.error("Failed to fetch events:", err);
         setError("Unable to load events. Please try again later.");
@@ -62,8 +67,10 @@ function Events() {
     });
   };
 
+  // Search and filter events
   const filteredEvents = eventsData.filter((event) => {
-    const category = event.category.toLowerCase();
+    const category = (event.category || "").toLowerCase();
+
     const matchesCategory =
       activeCategory === "All Events" ||
       category === activeCategory.toLowerCase();
@@ -76,21 +83,46 @@ function Events() {
     const matchesType =
       activeType === "All" || type === activeType;
 
-    return matchesCategory && matchesType;
+    const searchText = searchQuery.toLowerCase().trim();
+
+    const matchesSearch =
+      !searchText ||
+      [
+        event.title,
+        event.description,
+        event.venue,
+        event.organiserName,
+        event.category,
+      ]
+        .filter(Boolean)
+        .some((value) =>
+          value.toLowerCase().includes(searchText)
+        );
+
+    return matchesCategory && matchesType && matchesSearch;
   });
+
+  const handleViewDetails = (eventId) => {
+    navigate(`/events/${eventId}`);
+  };
 
   return (
     <div className="events-page">
       <Navbar />
 
       <main className="events-content">
+        {/* Page Heading */}
         <div className="events-heading">
           <div>
             <span className="events-section-label">
               WHAT'S HAPPENING
             </span>
+
             <h1>Explore Events</h1>
-            <p>Find something exciting happening on campus.</p>
+
+            <p>
+              Find something exciting happening on campus.
+            </p>
           </div>
 
           <span className="events-count">
@@ -98,6 +130,19 @@ function Events() {
           </span>
         </div>
 
+        {/* Search */}
+        <div className="events-search">
+          <Search size={18} />
+
+          <input
+            type="text"
+            placeholder="Search events, venues, categories..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+          />
+        </div>
+
+        {/* Category Filters */}
         <div className="category-filters">
           {categories.map((category) => (
             <button
@@ -114,8 +159,10 @@ function Events() {
           ))}
         </div>
 
+        {/* Event Type Filters */}
         <div className="event-type-filters">
           <SlidersHorizontal size={17} />
+
           <span>Event Type:</span>
 
           {eventTypes.map((type) => (
@@ -133,6 +180,7 @@ function Events() {
           ))}
         </div>
 
+        {/* Loading State */}
         {loading ? (
           <div className="no-events">
             <p>Loading events...</p>
@@ -143,6 +191,7 @@ function Events() {
           </div>
         ) : (
           <>
+            {/* Events Grid */}
             <div className="events-grid">
               {filteredEvents.map((event) => {
                 const eventType =
@@ -150,13 +199,20 @@ function Events() {
                     ? "College Fest"
                     : "Club Event";
 
+                const isMultiActivity =
+                  event.structure === "multi_activity";
+
                 const price =
                   Number(event.ticketPrice) === 0
                     ? "Free"
                     : `₹${event.ticketPrice}`;
 
                 return (
-                  <article className="event-card" key={event._id}>
+                  <article
+                    className="event-card"
+                    key={event._id}
+                  >
+                    {/* Event Poster */}
                     <div className="event-image">
                       <img
                         src={
@@ -171,6 +227,7 @@ function Events() {
                       </span>
                     </div>
 
+                    {/* Event Information */}
                     <div className="event-card-content">
                       <span className="event-card-category">
                         {event.category}
@@ -182,6 +239,7 @@ function Events() {
                         {event.description}
                       </p>
 
+                      {/* Date, Time and Venue */}
                       <div className="event-details">
                         <span>
                           <CalendarDays size={15} />
@@ -199,16 +257,26 @@ function Events() {
                         </span>
                       </div>
 
+                      {/* Price and Details Button */}
                       <div className="event-card-footer">
                         <div className="event-price">
-                          <small>ENTRY PRICE</small>
-                          <strong>{price}</strong>
+                          <small>
+                            {isMultiActivity
+                              ? "EVENT FORMAT"
+                              : "ENTRY PRICE"}
+                          </small>
+
+                          <strong>
+                            {isMultiActivity
+                              ? "Multiple Activities"
+                              : price}
+                          </strong>
                         </div>
 
                         <button
                           className="event-register-btn"
                           onClick={() =>
-                            alert(`Selected: ${event.title}`)
+                            handleViewDetails(event._id)
                           }
                         >
                           View Details
@@ -221,12 +289,15 @@ function Events() {
               })}
             </div>
 
+            {/* Empty State */}
             {filteredEvents.length === 0 && (
               <div className="no-events">
                 <Search size={30} />
+
                 <h2>No events found</h2>
+
                 <p>
-                  Try selecting another category or event type.
+                  Try another search or select a different category.
                 </p>
               </div>
             )}

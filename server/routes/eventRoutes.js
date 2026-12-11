@@ -2,6 +2,8 @@
 const express = require("express");
 const router = express.Router();
 
+const Event = require("../models/Event");
+
 const {
   createEvent,
   getSecretaryEvents,
@@ -17,15 +19,11 @@ const {
   secretaryOnly,
 } = require("../middleware/authMiddleware");
 
-// ==========================================
-// STUDENT: FETCH PUBLISHED UPCOMING EVENTS
-// ==========================================
-
+// PUBLIC: published upcoming parent events
 router.get("/", async (req, res) => {
   try {
-    const Event = require("../models/Event");
-
     const events = await Event.find({
+      parentEvent: null,
       status: "published",
       eventDate: { $gte: new Date() },
     }).sort({ eventDate: 1 });
@@ -36,7 +34,7 @@ router.get("/", async (req, res) => {
       events,
     });
   } catch (error) {
-    console.error("Fetch events error:", error);
+    console.error("Get public events error:", error);
 
     return res.status(500).json({
       success: false,
@@ -45,68 +43,17 @@ router.get("/", async (req, res) => {
   }
 });
 
-// ==========================================
-// SECRETARY: FETCH ALL MANAGED EVENTS
-// ==========================================
+// SECRETARY: all managed parent events and their activities
+router.get("/manage", protect, secretaryOnly, getSecretaryEvents);
+router.get("/manage/:id", protect, secretaryOnly, getSecretaryEventById);
 
-router.get(
-  "/manage",
-  protect,
-  secretaryOnly,
-  getSecretaryEvents
-);
-
-// SECRETARY: FETCH ONE EVENT FOR EDITING
-
-router.get(
-  "/manage/:id",
-  protect,
-  secretaryOnly,
-  getSecretaryEventById
-);
-
-// ==========================================
-// STUDENT: FETCH ONE PUBLISHED EVENT
-// ==========================================
-
+// STUDENT: one published parent event with its activities
 router.get("/:id", getEventById);
 
-// ==========================================
-// SECRETARY: CREATE EVENT
-// ==========================================
-
-router.post(
-  "/",
-  protect,
-  secretaryOnly,
-  createEvent
-);
-
-// SECRETARY: UPDATE EVENT
-
-router.put(
-  "/:id",
-  protect,
-  secretaryOnly,
-  updateEvent
-);
-
-// SECRETARY: PUBLISH EVENT
-
-router.patch(
-  "/:id/publish",
-  protect,
-  secretaryOnly,
-  publishEvent
-);
-
-// SECRETARY: CANCEL EVENT
-
-router.patch(
-  "/:id/cancel",
-  protect,
-  secretaryOnly,
-  cancelEvent
-);
+// SECRETARY: create, edit, publish and cancel
+router.post("/", protect, secretaryOnly, createEvent);
+router.put("/:id", protect, secretaryOnly, updateEvent);
+router.patch("/:id/publish", protect, secretaryOnly, publishEvent);
+router.patch("/:id/cancel", protect, secretaryOnly, cancelEvent);
 
 module.exports = router;

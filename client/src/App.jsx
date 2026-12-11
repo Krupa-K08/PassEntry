@@ -5,6 +5,7 @@ import Home from "./pages/Home";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
 import Events from "./pages/Events";
+import EventDetails from "./pages/EventDetails";
 import VerifyEmail from "./pages/VerifyEmail";
 import Profile from "./pages/Profile";
 import SecretaryDashboard from "./pages/SecretaryDashboard";
@@ -40,49 +41,6 @@ function RoleRoute({ requiredRole, children }) {
   return children;
 }
 
-function App() {
-  return (
-    <BrowserRouter>
-      <Routes>
-        <Route path="/" element={<Home />} />
-        <Route path="/login" element={<Login />} />
-        <Route path="/register" element={<Register />} />
-        <Route path="/verify-email" element={<VerifyEmail />} />
-
-        {/* Only students can access Events */}
-        <Route
-          path="/events"
-          element={
-            <RoleRoute requiredRole="student">
-              <Events />
-            </RoleRoute>
-          }
-        />
-
-        {/* Only secretaries can access Secretary Dashboard */}
-        <Route
-          path="/secretary"
-          element={
-            <RoleRoute requiredRole="secretary">
-              <SecretaryDashboard />
-            </RoleRoute>
-          }
-        />
-
-        {/* Both students and secretaries can access Profile */}
-        <Route
-          path="/profile"
-          element={
-            <ProfileRoute />
-          }
-        />
-
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
-    </BrowserRouter>
-  );
-}
-
 // Profile is accessible to either logged-in role
 function ProfileRoute() {
   const token = localStorage.getItem("token");
@@ -92,7 +50,66 @@ function ProfileRoute() {
     return <Navigate to="/login" replace />;
   }
 
+  try {
+    JSON.parse(student);
+  } catch {
+    localStorage.removeItem("token");
+    localStorage.removeItem("student");
+    return <Navigate to="/login" replace />;
+  }
+
   return <Profile />;
+}
+
+function App() {
+  return (
+    <BrowserRouter>
+      <Routes>
+        <Route path="/" element={<Home />} />
+        <Route path="/login" element={<Login />} />
+        <Route path="/register" element={<Register />} />
+        <Route path="/verify-email" element={<VerifyEmail />} />
+
+        {/* Student Events Page */}
+        <Route
+          path="/events"
+          element={
+            <RoleRoute requiredRole="student">
+              <Events />
+            </RoleRoute>
+          }
+        />
+
+        {/* Individual Event Details - Students Only */}
+        <Route
+          path="/events/:id"
+          element={
+            <RoleRoute requiredRole="student">
+              <EventDetails />
+            </RoleRoute>
+          }
+        />
+
+        {/* Secretary Dashboard */}
+        <Route
+          path="/secretary"
+          element={
+            <RoleRoute requiredRole="secretary">
+              <SecretaryDashboard />
+            </RoleRoute>
+          }
+        />
+
+        {/* Profile - Both Roles */}
+        <Route
+          path="/profile"
+          element={<ProfileRoute />}
+        />
+
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </BrowserRouter>
+  );
 }
 
 export default App;

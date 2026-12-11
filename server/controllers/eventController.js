@@ -1,16 +1,27 @@
+
 const mongoose = require("mongoose");
 const Event = require("../models/Event");
 
-// Reusable parent-event validation
-const validateParentEvent = async (parentEventId, currentEventId = null) => {
-  if (!parentEventId) {
-    return { valid: true, parent: null };
-  }
+// --------------------------------------------------
+// HELPERS
+// --------------------------------------------------
 
-  if (!mongoose.Types.ObjectId.isValid(parentEventId)) {
+const isValidId = (id) => mongoose.Types.ObjectId.isValid(id);
+
+const validateFutureDate = (date) => {
+  const parsedDate = new Date(date);
+
+  return (
+    date &&
+    !Number.isNaN(parsedDate.getTime()) &&
+    parsedDate > new Date()
+  );
+};
+
+const validateParentEvent = async (parentEventId, currentEventId = null) => {
+  if (!isValidId(parentEventId)) {
     return {
       valid: false,
-      status: 400,
       message: "Invalid parent event ID.",
     };
   }
@@ -21,7 +32,6 @@ const validateParentEvent = async (parentEventId, currentEventId = null) => {
   ) {
     return {
       valid: false,
-      status: 400,
       message: "An event cannot be its own parent.",
     };
   }
@@ -31,7 +41,6 @@ const validateParentEvent = async (parentEventId, currentEventId = null) => {
   if (!parent) {
     return {
       valid: false,
-      status: 404,
       message: "Parent event not found.",
     };
   }
@@ -39,17 +48,182 @@ const validateParentEvent = async (parentEventId, currentEventId = null) => {
   if (parent.structure !== "multi_activity" || parent.parentEvent) {
     return {
       valid: false,
-      status: 400,
-      message:
-        "Activities can only belong to a parent multi-activity event.",
+      message: "Selected event cannot be used as a parent.",
     };
   }
 
-  return { valid: true, parent };
+  return {
+    valid: true,
+    parent,
+  };
 };
 
-// CREATE EVENT (Secretary only)
+// Child activities inherit common information from the parent.
+const makeChildData = (parent, activity) => ({
+  title: activity.name.trim(),
+  description: parent.description,
+  eventDate: parent.eventDate,
+  venue: parent.venue,
+  ticketPrice: Number(activity.ticketPrice),
+  capacity: Number(parent.capacity),
+  posterUrl: parent.posterUrl || "",
+  category: parent.category,
+  organiserType: parent.organiserType,
+  organiserName: activity.organiserName.trim(),
+  structure: "standalone",
+  parentEvent: parent._id,
+  status: parent.status,
+});
+
+// Validate the activity list before creating or updating anything.
+const validateActivities = (activities) => {
+  if (!Array.isArray(activities) || activities.length === 0) {
+    return {
+      valid: false,
+      message: "Add at least one activity.",
+    };
+  }
+
+  const seenIds = new Set();
+
+  for (const activity of activities) {
+    // 1. Validate activity name.
+    if (
+      !activity ||
+      typeof activity.name !== "string" ||
+      !activity.name.trim()
+    ) {
+      return {
+        valid: false,
+        message: "Every activity must have a name.",
+      };
+    }
+
+    // 2. Validate organising department / club.
+    if (
+      typeof activity.organiserName !== "string" ||
+      !activity.organiserName.trim()
+    ) {
+      return {
+        valid: false,
+        message: `Please enter the organising department for ${activity.name}.`,
+      };
+    }
+
+    // 3. Validate ticket price.
+    const price = Number(activity.ticketPrice);
+
+    if (!Number.isFinite(price) || price < 0) {
+      return {
+        valid: false,
+        message: `Enter a valid ticket price for ${activity.name}.`,
+      };
+    }
+
+    // 4. Validate activity ID when updating.
+    if (activity._id) {
+      if (!isValidId(activity._id)) {
+        return {
+          valid: false,
+          message: "Invalid activity ID.",
+        };
+      }
+
+      const id = activity._id.toString();
+
+      if (seenIds.has(id)) {
+        return {
+          valid: false,
+          message: "An activity was included more than once.",
+        };
+      }
+
+      seenIds.add(id);
+    }
+  }
+
+  return { valid: true };
+};
+
+const validateCommonFields = (data) => {
+  const {
+    title,
+    description,
+    eventDate,
+    venue,
+    capacity,
+    category,
+    organiserType,
+    organiserName,
+    structure,
+  } = data;
+
+  if (
+    !title?.trim() ||
+    !description?.trim() ||
+    !venue?.trim() ||
+    !organiserName?.trim() ||
+    !eventDate ||
+    capacity === undefined
+  ) {
+    return {
+      valid: false,
+      message: "Please provide all required event details.",
+    };
+  }
+
+  if (!validateFutureDate(eventDate)) {
+    return {
+      valid: false,
+      message: "Event date must be in the future.",
+    };
+  }
+
+  if (
+    !Number.isInteger(Number(capacity)) ||
+    Number(capacity) < 1
+  ) {
+    return {
+      valid: false,
+      message: "Capacity must be a positive whole number.",
+    };
+  }
+
+  if (
+    !["technical", "cultural", "workshop", "sports", "other"].includes(
+      category
+    )
+  ) {
+    return {
+      valid: false,
+      message: "Invalid event category.",
+    };
+  }
+
+  if (!["college_team", "club"].includes(organiserType)) {
+    return {
+      valid: false,
+      message: "Invalid organiser type.",
+    };
+  }
+
+  if (!["standalone", "multi_activity"].includes(structure)) {
+    return {
+      valid: false,
+      message: "Invalid event structure.",
+    };
+  }
+
+  return { valid: true };
+};
+
+// --------------------------------------------------
+// CREATE EVENT
+// --------------------------------------------------
+
 const createEvent = async (req, res) => {
+  let createdParent = null;
+
   try {
     const {
       title,
@@ -63,131 +237,97 @@ const createEvent = async (req, res) => {
       organiserType,
       organiserName,
       structure,
-      parentEvent,
-      status,
+      activities,
+      status = "draft",
     } = req.body;
 
-    if (
-      !title ||
-      !description ||
-      !eventDate ||
-      !venue ||
-      capacity === undefined ||
-      !category ||
-      !organiserType ||
-      !organiserName
-    ) {
+    const validation = validateCommonFields(req.body);
+
+    if (!validation.valid) {
       return res.status(400).json({
         success: false,
-        message: "Please provide all required event details.",
+        message: validation.message,
       });
     }
 
-    const parsedDate = new Date(eventDate);
-
-    if (Number.isNaN(parsedDate.getTime())) {
+    if (!["draft", "published"].includes(status)) {
       return res.status(400).json({
         success: false,
-        message: "Please provide a valid event date.",
+        message: "Invalid initial event status.",
       });
     }
 
-    if (parsedDate <= new Date()) {
-      return res.status(400).json({
-        success: false,
-        message: "Event date must be in the future.",
-      });
-    }
+    if (structure === "standalone") {
+      const price = Number(ticketPrice);
 
-    const finalTicketPrice =
-      ticketPrice === undefined ? 0 : ticketPrice;
-
-    if (
-      typeof finalTicketPrice !== "number" ||
-      !Number.isFinite(finalTicketPrice) ||
-      finalTicketPrice < 0
-    ) {
-      return res.status(400).json({
-        success: false,
-        message: "Ticket price must be a valid non-negative number.",
-      });
-    }
-
-    if (
-      typeof capacity !== "number" ||
-      !Number.isInteger(capacity) ||
-      capacity < 1
-    ) {
-      return res.status(400).json({
-        success: false,
-        message: "Capacity must be a positive whole number.",
-      });
-    }
-
-    const finalStatus = status || "draft";
-
-    if (!["draft", "published"].includes(finalStatus)) {
-      return res.status(400).json({
-        success: false,
-        message: "New events can only be created as draft or published.",
-      });
-    }
-
-    const finalStructure = structure || "standalone";
-
-    if (!["standalone", "multi_activity"].includes(finalStructure)) {
-      return res.status(400).json({
-        success: false,
-        message: "Invalid event structure.",
-      });
-    }
-
-    if (parentEvent) {
-      const parentValidation = await validateParentEvent(parentEvent);
-
-      if (!parentValidation.valid) {
-        return res.status(parentValidation.status).json({
+      if (!Number.isFinite(price) || price < 0) {
+        return res.status(400).json({
           success: false,
-          message: parentValidation.message,
+          message: "Enter a valid ticket price.",
         });
       }
     }
 
-    const newEvent = new Event({
+    if (structure === "multi_activity") {
+      const activityValidation = validateActivities(activities);
+
+      if (!activityValidation.valid) {
+        return res.status(400).json({
+          success: false,
+          message: activityValidation.message,
+        });
+      }
+    }
+
+    const parent = new Event({
       title: title.trim(),
       description: description.trim(),
-      eventDate: parsedDate,
+      eventDate,
       venue: venue.trim(),
-      ticketPrice: finalTicketPrice,
-      capacity,
+      ticketPrice:
+        structure === "multi_activity" ? 0 : Number(ticketPrice),
+      capacity: Number(capacity),
       posterUrl: posterUrl || "",
       category,
       organiserType,
       organiserName: organiserName.trim(),
-      structure: finalStructure,
-      parentEvent: parentEvent || null,
-      status: finalStatus,
+      structure,
+      parentEvent: null,
+      status,
     });
 
-    await newEvent.save();
+    createdParent = await parent.save();
+
+    let createdActivities = [];
+
+    if (structure === "multi_activity") {
+      const childDocuments = activities.map((activity) =>
+        makeChildData(createdParent, activity)
+      );
+
+      createdActivities = await Event.insertMany(childDocuments);
+    }
 
     return res.status(201).json({
       success: true,
-      message: "Event created successfully!",
-      event: newEvent,
+      message: "Event created successfully.",
+      event: {
+        ...createdParent.toObject(),
+        activities: createdActivities,
+      },
     });
   } catch (error) {
-    if (error.name === "ValidationError") {
-      return res.status(400).json({
-        success: false,
-        message: "Invalid event details.",
-        errors: Object.values(error.errors).map(
-          (item) => item.message
-        ),
-      });
-    }
-
     console.error("Create event error:", error);
+
+    // Attempt cleanup if creating the activities failed.
+    if (createdParent) {
+      try {
+        await Event.deleteMany({ parentEvent: createdParent._id });
+        await Event.findByIdAndDelete(createdParent._id);
+      } catch (cleanupError) {
+        console.error("Event cleanup error:", cleanupError);
+      }
+    }
 
     return res.status(500).json({
       success: false,
@@ -196,41 +336,78 @@ const createEvent = async (req, res) => {
   }
 };
 
-// GET ALL EVENTS FOR SECRETARY
-// Includes drafts, published and cancelled events
+// --------------------------------------------------
+// GET ALL SECRETARY EVENTS
+// --------------------------------------------------
+
 const getSecretaryEvents = async (req, res) => {
   try {
-    const events = await Event.find()
-      .sort({ eventDate: 1, createdAt: -1 });
+    // Return parent events only. Activities are nested inside them.
+    const events = await Event.find({
+      parentEvent: null,
+    }).sort({ createdAt: -1 });
+
+    const parentIds = events
+      .filter((event) => event.structure === "multi_activity")
+      .map((event) => event._id);
+
+    const activities = parentIds.length
+      ? await Event.find({
+          parentEvent: { $in: parentIds },
+        }).sort({ createdAt: 1 })
+      : [];
+
+    const eventsWithActivities = events.map((event) => {
+      const eventObject = event.toObject();
+
+      eventObject.activities =
+        event.structure === "multi_activity"
+          ? activities
+              .filter(
+                (activity) =>
+                  activity.parentEvent.toString() ===
+                  event._id.toString()
+              )
+              .map((activity) => activity.toObject())
+          : [];
+
+      return eventObject;
+    });
 
     return res.status(200).json({
       success: true,
-      count: events.length,
-      events,
+      count: eventsWithActivities.length,
+      events: eventsWithActivities,
     });
   } catch (error) {
     console.error("Get secretary events error:", error);
 
     return res.status(500).json({
       success: false,
-      message: "Failed to fetch managed events.",
+      message: "Failed to fetch events.",
     });
   }
 };
 
+// --------------------------------------------------
 // GET ONE EVENT FOR SECRETARY
+// --------------------------------------------------
+
 const getSecretaryEventById = async (req, res) => {
   try {
     const { id } = req.params;
 
-    if (!mongoose.Types.ObjectId.isValid(id)) {
+    if (!isValidId(id)) {
       return res.status(400).json({
         success: false,
         message: "Invalid event ID.",
       });
     }
 
-    const event = await Event.findById(id);
+    const event = await Event.findOne({
+      _id: id,
+      parentEvent: null,
+    });
 
     if (!event) {
       return res.status(404).json({
@@ -239,9 +416,19 @@ const getSecretaryEventById = async (req, res) => {
       });
     }
 
+    const activities =
+      event.structure === "multi_activity"
+        ? await Event.find({ parentEvent: event._id }).sort({
+            createdAt: 1,
+          })
+        : [];
+
     return res.status(200).json({
       success: true,
-      event,
+      event: {
+        ...event.toObject(),
+        activities,
+      },
     });
   } catch (error) {
     console.error("Get secretary event error:", error);
@@ -253,13 +440,15 @@ const getSecretaryEventById = async (req, res) => {
   }
 };
 
-// GET ONE PUBLISHED UPCOMING EVENT
-// Student-facing event details
+// --------------------------------------------------
+// GET ONE PUBLIC EVENT
+// --------------------------------------------------
+
 const getEventById = async (req, res) => {
   try {
     const { id } = req.params;
 
-    if (!mongoose.Types.ObjectId.isValid(id)) {
+    if (!isValidId(id)) {
       return res.status(400).json({
         success: false,
         message: "Invalid event ID.",
@@ -268,6 +457,7 @@ const getEventById = async (req, res) => {
 
     const event = await Event.findOne({
       _id: id,
+      parentEvent: null,
       status: "published",
       eventDate: { $gte: new Date() },
     });
@@ -275,16 +465,27 @@ const getEventById = async (req, res) => {
     if (!event) {
       return res.status(404).json({
         success: false,
-        message: "Event not found or is not currently available.",
+        message: "Event not found or is no longer available.",
       });
     }
 
+    const activities =
+      event.structure === "multi_activity"
+        ? await Event.find({
+            parentEvent: event._id,
+            status: "published",
+          }).sort({ createdAt: 1 })
+        : [];
+
     return res.status(200).json({
       success: true,
-      event,
+      event: {
+        ...event.toObject(),
+        activities,
+      },
     });
   } catch (error) {
-    console.error("Get event error:", error);
+    console.error("Get public event error:", error);
 
     return res.status(500).json({
       success: false,
@@ -293,19 +494,25 @@ const getEventById = async (req, res) => {
   }
 };
 
-// UPDATE EVENT DETAILS (Secretary only)
+// --------------------------------------------------
+// UPDATE EVENT
+// --------------------------------------------------
+
 const updateEvent = async (req, res) => {
   try {
     const { id } = req.params;
 
-    if (!mongoose.Types.ObjectId.isValid(id)) {
+    if (!isValidId(id)) {
       return res.status(400).json({
         success: false,
         message: "Invalid event ID.",
       });
     }
 
-    const event = await Event.findById(id);
+    const event = await Event.findOne({
+      _id: id,
+      parentEvent: null,
+    });
 
     if (!event) {
       return res.status(404).json({
@@ -317,197 +524,222 @@ const updateEvent = async (req, res) => {
     if (event.status === "cancelled") {
       return res.status(400).json({
         success: false,
-        message: "Cancelled events cannot be edited.",
+        message: "This event is no longer available.",
       });
     }
 
-    // Status cannot be changed through the edit endpoint.
-    const allowedFields = [
-      "title",
-      "description",
-      "eventDate",
-      "venue",
-      "ticketPrice",
-      "capacity",
-      "posterUrl",
-      "category",
-      "organiserType",
-      "organiserName",
-      "structure",
-      "parentEvent",
-    ];
+    const validation = validateCommonFields(req.body);
 
-    const updates = {};
-
-    for (const field of allowedFields) {
-      if (Object.prototype.hasOwnProperty.call(req.body, field)) {
-        updates[field] = req.body[field];
-      }
-    }
-
-    if (Object.keys(updates).length === 0) {
+    if (!validation.valid) {
       return res.status(400).json({
         success: false,
-        message: "Please provide at least one event field to update.",
+        message: validation.message,
       });
     }
 
-    if (
-      updates.title !== undefined &&
-      (typeof updates.title !== "string" || !updates.title.trim())
-    ) {
-      return res.status(400).json({
-        success: false,
-        message: "Event title cannot be empty.",
-      });
-    }
+    const {
+      title,
+      description,
+      eventDate,
+      venue,
+      ticketPrice,
+      capacity,
+      posterUrl,
+      category,
+      organiserType,
+      organiserName,
+      structure,
+      activities,
+    } = req.body;
 
-    if (
-      updates.description !== undefined &&
-      (typeof updates.description !== "string" ||
-        !updates.description.trim())
-    ) {
-      return res.status(400).json({
-        success: false,
-        message: "Event description cannot be empty.",
-      });
-    }
+    if (structure === "standalone") {
+      const price = Number(ticketPrice);
 
-    if (
-      updates.venue !== undefined &&
-      (typeof updates.venue !== "string" || !updates.venue.trim())
-    ) {
-      return res.status(400).json({
-        success: false,
-        message: "Event venue cannot be empty.",
-      });
-    }
-
-    if (
-      updates.organiserName !== undefined &&
-      (typeof updates.organiserName !== "string" ||
-        !updates.organiserName.trim())
-    ) {
-      return res.status(400).json({
-        success: false,
-        message: "Organiser name cannot be empty.",
-      });
-    }
-
-    if (updates.eventDate !== undefined) {
-      const parsedDate = new Date(updates.eventDate);
-
-      if (
-        Number.isNaN(parsedDate.getTime()) ||
-        parsedDate <= new Date()
-      ) {
+      if (!Number.isFinite(price) || price < 0) {
         return res.status(400).json({
           success: false,
-          message: "Event date must be a valid future date.",
-        });
-      }
-
-      updates.eventDate = parsedDate;
-    }
-
-    if (updates.ticketPrice !== undefined) {
-      if (
-        typeof updates.ticketPrice !== "number" ||
-        !Number.isFinite(updates.ticketPrice) ||
-        updates.ticketPrice < 0
-      ) {
-        return res.status(400).json({
-          success: false,
-          message: "Ticket price must be a valid non-negative number.",
+          message: "Enter a valid ticket price.",
         });
       }
     }
 
-    if (updates.capacity !== undefined) {
-      if (
-        typeof updates.capacity !== "number" ||
-        !Number.isInteger(updates.capacity) ||
-        updates.capacity < 1
-      ) {
+    if (structure === "multi_activity") {
+      const activityValidation = validateActivities(activities);
+
+      if (!activityValidation.valid) {
         return res.status(400).json({
           success: false,
-          message: "Capacity must be a positive whole number.",
+          message: activityValidation.message,
         });
       }
     }
 
-    if (updates.posterUrl !== undefined &&
-        typeof updates.posterUrl !== "string") {
+    // Load existing child activities before changing anything.
+    const oldActivities = await Event.find({
+      parentEvent: event._id,
+    });
+
+    const oldActivityIds = new Set(
+      oldActivities.map((activity) => activity._id.toString())
+    );
+
+    const submittedActivityIds = new Set(
+      structure === "multi_activity"
+        ? activities
+            .filter((activity) => activity._id)
+            .map((activity) => activity._id.toString())
+        : []
+    );
+
+    // Verify that every submitted activity belongs to this parent.
+    for (const activityId of submittedActivityIds) {
+      if (!oldActivityIds.has(activityId)) {
+        return res.status(400).json({
+          success: false,
+          message: "An activity does not belong to this parent event.",
+        });
+      }
+    }
+
+    // Determine which old activities are being removed.
+    const activitiesToRemove = oldActivities.filter(
+      (activity) =>
+        !submittedActivityIds.has(activity._id.toString())
+    );
+
+    // Never remove an activity that already has registrations.
+    const registeredActivity = activitiesToRemove.find(
+      (activity) => activity.registeredCount > 0
+    );
+
+    if (registeredActivity) {
       return res.status(400).json({
         success: false,
-        message: "Poster URL must be a string.",
+        message: `Cannot remove "${registeredActivity.title}" because it already has registrations.`,
       });
     }
 
-    if (updates.title !== undefined) {
-      updates.title = updates.title.trim();
-    }
+    // Check that the new capacity can accommodate existing registrations.
+    const newCapacity = Number(capacity);
 
-    if (updates.description !== undefined) {
-      updates.description = updates.description.trim();
-    }
-
-    if (updates.venue !== undefined) {
-      updates.venue = updates.venue.trim();
-    }
-
-    if (updates.organiserName !== undefined) {
-      updates.organiserName = updates.organiserName.trim();
-    }
-
-    if (updates.structure !== undefined &&
-        !["standalone", "multi_activity"].includes(updates.structure)) {
-      return res.status(400).json({
-        success: false,
-        message: "Invalid event structure.",
-      });
-    }
-
-    // Validate parent relationship if it is being changed.
-    const resultingParent =
-      updates.parentEvent !== undefined
-        ? updates.parentEvent
-        : event.parentEvent;
-
-    if (resultingParent) {
-      const parentValidation = await validateParentEvent(
-        resultingParent,
-        event._id
+    if (structure === "multi_activity") {
+      const overCapacityActivity = oldActivities.find(
+        (activity) =>
+          submittedActivityIds.has(activity._id.toString()) &&
+          activity.registeredCount > newCapacity
       );
 
-      if (!parentValidation.valid) {
-        return res.status(parentValidation.status).json({
+      if (overCapacityActivity) {
+        return res.status(400).json({
           success: false,
-          message: parentValidation.message,
+          message: `Capacity cannot be lower than existing registrations for "${overCapacityActivity.title}".`,
+        });
+      }
+    } else {
+      const registeredActivityCount = oldActivities.reduce(
+        (total, activity) => total + activity.registeredCount,
+        0
+      );
+
+      if (registeredActivityCount > 0) {
+        return res.status(400).json({
+          success: false,
+          message:
+            "You cannot change this event to standalone because its activities already have registrations.",
+        });
+      }
+
+      if (event.registeredCount > newCapacity) {
+        return res.status(400).json({
+          success: false,
+          message:
+            "Capacity cannot be lower than the existing registration count.",
         });
       }
     }
 
-    Object.assign(event, updates);
+    // Update the parent event's shared details.
+    event.title = title.trim();
+    event.description = description.trim();
+    event.eventDate = eventDate;
+    event.venue = venue.trim();
+    event.ticketPrice =
+      structure === "multi_activity" ? 0 : Number(ticketPrice);
+    event.capacity = newCapacity;
+    event.posterUrl = posterUrl || "";
+    event.category = category;
+    event.organiserType = organiserType;
+    event.organiserName = organiserName.trim();
+    event.structure = structure;
+    event.parentEvent = null;
 
     await event.save();
 
-    return res.status(200).json({
-      success: true,
-      message: "Event updated successfully!",
-      event,
-    });
-  } catch (error) {
-    if (error.name === "ValidationError") {
-      return res.status(400).json({
-        success: false,
-        message: "Invalid event details.",
-        errors: Object.values(error.errors).map(
-          (item) => item.message
-        ),
+    let updatedActivities = [];
+
+    if (structure === "multi_activity") {
+      // Update existing activities or create new ones.
+      for (const activity of activities) {
+        let existing = null;
+
+        if (activity._id) {
+          existing = oldActivities.find(
+            (item) =>
+              item._id.toString() === activity._id.toString()
+          );
+        }
+
+        const childData = makeChildData(event, activity);
+
+        // Keep registration counts for existing activities.
+        childData.registeredCount = existing
+          ? existing.registeredCount
+          : 0;
+
+        if (existing) {
+          await Event.findByIdAndUpdate(
+            existing._id,
+            childData,
+            {
+              new: true,
+              runValidators: true,
+            }
+          );
+        } else {
+          await Event.create(childData);
+        }
+      }
+
+      // Delete removed activities after all checks have passed.
+      if (activitiesToRemove.length > 0) {
+        await Event.deleteMany({
+          _id: {
+            $in: activitiesToRemove.map((activity) => activity._id),
+          },
+          parentEvent: event._id,
+        });
+      }
+
+      updatedActivities = await Event.find({
+        parentEvent: event._id,
+      }).sort({ createdAt: 1 });
+    } else {
+      // Switching to standalone: remove old children only after
+      // verifying that none of them has registrations.
+      await Event.deleteMany({
+        parentEvent: event._id,
       });
     }
 
+    return res.status(200).json({
+      success: true,
+      message: "Event updated successfully.",
+      event: {
+        ...event.toObject(),
+        activities: updatedActivities,
+      },
+    });
+  } catch (error) {
     console.error("Update event error:", error);
 
     return res.status(500).json({
@@ -517,19 +749,25 @@ const updateEvent = async (req, res) => {
   }
 };
 
-// PUBLISH EVENT (Secretary only)
+// --------------------------------------------------
+// PUBLISH EVENT
+// --------------------------------------------------
+
 const publishEvent = async (req, res) => {
   try {
     const { id } = req.params;
 
-    if (!mongoose.Types.ObjectId.isValid(id)) {
+    if (!isValidId(id)) {
       return res.status(400).json({
         success: false,
         message: "Invalid event ID.",
       });
     }
 
-    const event = await Event.findById(id);
+    const event = await Event.findOne({
+      _id: id,
+      parentEvent: null,
+    });
 
     if (!event) {
       return res.status(404).json({
@@ -538,35 +776,31 @@ const publishEvent = async (req, res) => {
       });
     }
 
-    if (event.status === "cancelled") {
-      return res.status(400).json({
-        success: false,
-        message: "Cancelled events cannot be published.",
-      });
-    }
-
-    if (event.eventDate <= new Date()) {
-      return res.status(400).json({
-        success: false,
-        message: "Past events cannot be published.",
-      });
-    }
-
     if (event.status === "published") {
-      return res.status(200).json({
-        success: true,
+      return res.status(400).json({
+        success: false,
         message: "This event is already published.",
-        event,
+      });
+    }
+
+    if (!validateFutureDate(event.eventDate)) {
+      return res.status(400).json({
+        success: false,
+        message: "Event date must be in the future to publish.",
       });
     }
 
     event.status = "published";
     await event.save();
 
+    await Event.updateMany(
+      { parentEvent: event._id },
+      { $set: { status: "published" } }
+    );
+
     return res.status(200).json({
       success: true,
-      message: "Event published successfully!",
-      event,
+      message: "Event and its activities published successfully.",
     });
   } catch (error) {
     console.error("Publish event error:", error);
@@ -578,19 +812,25 @@ const publishEvent = async (req, res) => {
   }
 };
 
-// CANCEL EVENT (Secretary only)
+// --------------------------------------------------
+// DELETE EVENT (FORMERLY CANCEL)
+// --------------------------------------------------
+
 const cancelEvent = async (req, res) => {
   try {
     const { id } = req.params;
 
-    if (!mongoose.Types.ObjectId.isValid(id)) {
+    if (!isValidId(id)) {
       return res.status(400).json({
         success: false,
         message: "Invalid event ID.",
       });
     }
 
-    const event = await Event.findById(id);
+    const event = await Event.findOne({
+      _id: id,
+      parentEvent: null,
+    });
 
     if (!event) {
       return res.status(404).json({
@@ -599,31 +839,31 @@ const cancelEvent = async (req, res) => {
       });
     }
 
-    if (event.status === "cancelled") {
-      return res.status(200).json({
-        success: true,
-        message: "This event is already cancelled.",
-        event,
-      });
-    }
+    // Delete all child activities first.
+    await Event.deleteMany({
+      parentEvent: event._id,
+    });
 
-    event.status = "cancelled";
-    await event.save();
+    // Delete the parent event.
+    await Event.findByIdAndDelete(event._id);
 
     return res.status(200).json({
       success: true,
-      message: "Event cancelled successfully.",
-      event,
+      message: "Event and all its activities permanently deleted.",
     });
   } catch (error) {
-    console.error("Cancel event error:", error);
+    console.error("Delete event error:", error);
 
     return res.status(500).json({
       success: false,
-      message: "Failed to cancel event.",
+      message: "Failed to delete event.",
     });
   }
 };
+
+// --------------------------------------------------
+// EXPORT CONTROLLERS
+// --------------------------------------------------
 
 module.exports = {
   createEvent,

@@ -13,7 +13,6 @@ import {
   Trash2,
   Search,
   Minus,
-  IndianRupee,
 } from "lucide-react";
 
 import Navbar from "../components/Navbar";
@@ -37,6 +36,7 @@ const emptyForm = {
 const emptyActivity = () => ({
   name: "",
   ticketPrice: "0",
+  organiserName: "",
 });
 
 const styles = `
@@ -47,9 +47,9 @@ const styles = `
   font-family: 'DM Sans', sans-serif;
 }
 .secretary-content {
-  max-width: 1250px;
+  max-width: 1450px;
   margin: auto;
-  padding: 48px 6% 80px;
+  padding: 48px 5% 80px;
 }
 .secretary-heading, .secretary-events-heading, .secretary-form-heading {
   display: flex;
@@ -195,6 +195,7 @@ const styles = `
   background: #191919;
   border: 1px solid #49382B;
   border-radius: 10px;
+  min-width: 0;
 }
 .secretary-activity-heading {
   display: flex;
@@ -206,7 +207,7 @@ const styles = `
 .secretary-activity-heading h3 { margin: 0; font-size: 15px; }
 .secretary-activity-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 150px 38px;
+  grid-template-columns: minmax(0, 1.5fr) minmax(100px, .7fr) minmax(0, 1fr) 38px;
   gap: 10px;
   align-items: center;
   margin-bottom: 10px;
@@ -242,12 +243,17 @@ const styles = `
   color: #B5ADA5;
 }
 .secretary-search input { padding-left: 40px; }
+
+/* FOUR CARDS ON DESKTOP */
 .secretary-events-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 18px;
+  width: 100%;
+  align-items: stretch;
 }
 .secretary-event-card {
+  min-width: 0;
   background: #242424;
   border: 1px solid #382D25;
   border-radius: 12px;
@@ -263,7 +269,7 @@ const styles = `
   background: #191919;
   color: #C47A45;
 }
-.secretary-event-body { padding: 19px; }
+.secretary-event-body { padding: 16px; }
 .secretary-event-topline {
   display: flex;
   justify-content: space-between;
@@ -280,8 +286,9 @@ const styles = `
 }
 .secretary-status.draft { background: #3A3025; color: #E6A36B; }
 .secretary-status.published { background: #20372A; color: #9BD4AC; }
+.secretary-status.cancelled { background: #38201E; color: #F2B4AA; }
 .secretary-category { color: #B5ADA5; font-size: 11px; text-transform: capitalize; }
-.secretary-event-body h3 { margin: 0 0 8px; font-size: 19px; }
+.secretary-event-body h3 { margin: 0 0 8px; font-size: 17px; overflow-wrap: anywhere; }
 .secretary-event-description {
   color: #B5ADA5;
   font-size: 12px;
@@ -300,6 +307,7 @@ const styles = `
 .secretary-event-capacity {
   display: flex;
   justify-content: space-between;
+  gap: 8px;
   color: #B5ADA5;
   font-size: 12px;
   border-top: 1px solid #40352D;
@@ -322,16 +330,34 @@ const styles = `
   gap: 10px;
   color: #D0C6BD;
   font-size: 12px;
-  padding: 6px 0;
+  padding: 7px 0;
+  border-bottom: 1px solid #38302A;
 }
-.secretary-activity-item span:last-child { color: #E6A36B; white-space: nowrap; }
+.secretary-activity-item:last-child { border-bottom: 0; }
+.secretary-activity-item > div {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.secretary-activity-item small {
+  color: #B5ADA5;
+  font-size: 10px;
+}
+.secretary-activity-item > span:last-child {
+  color: #E6A36B;
+  white-space: nowrap;
+}
 .secretary-event-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 7px;
   margin-top: 18px;
 }
-.secretary-event-actions button { padding: 9px 11px; font-size: 11px; }
+.secretary-event-actions button {
+  padding: 8px 9px;
+  font-size: 10px;
+}
 .secretary-empty {
   text-align: center;
   padding: 55px 20px;
@@ -343,16 +369,36 @@ const styles = `
 .secretary-empty svg { color: #C47A45; }
 .secretary-empty h3 { color: #F5F1EB; margin-bottom: 7px; }
 .secretary-empty p { font-size: 13px; }
-@media (max-width: 760px) {
-  .secretary-content { padding: 32px 5% 60px; }
-  .secretary-stats { grid-template-columns: 1fr 1fr; }
-  .secretary-events-grid { grid-template-columns: 1fr; }
+
+/* TABLET: TWO CARDS */
+@media (max-width: 1050px) {
+  .secretary-events-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .secretary-content {
+    padding-left: 4%;
+    padding-right: 4%;
+  }
 }
-@media (max-width: 520px) {
+
+/* MOBILE: ONE CARD */
+@media (max-width: 600px) {
+  .secretary-content { padding: 32px 5% 60px; }
   .secretary-heading { align-items: flex-start; flex-direction: column; }
+  .secretary-stats { grid-template-columns: 1fr 1fr; }
+  .secretary-events-grid { grid-template-columns: minmax(0, 1fr); }
   .secretary-form-grid { grid-template-columns: 1fr; }
   .secretary-full-width, .secretary-activity-panel { grid-column: auto; }
-  .secretary-activity-row { grid-template-columns: 1fr 105px 34px; }
+  .secretary-activity-row {
+    grid-template-columns: minmax(0, 1fr) 100px 34px;
+  }
+  .secretary-activity-row input:nth-child(3) {
+    grid-column: 1 / 3;
+  }
+  .secretary-activity-row button {
+    grid-column: 3;
+    grid-row: 1 / 3;
+  }
   .secretary-form-card { padding: 18px; }
   .secretary-stats { gap: 10px; }
   .secretary-stat-card { padding: 15px; }
@@ -483,6 +529,7 @@ function SecretaryDashboard() {
         _id: activity._id,
         name: activity.title || "",
         ticketPrice: String(activity.ticketPrice ?? 0),
+        organiserName: activity.organiserName || "",
       })),
     });
 
@@ -526,13 +573,18 @@ function SecretaryDashboard() {
         return;
       }
 
-      if (form.activities.some(
-        (activity) =>
-          !activity.name.trim() ||
-          !Number.isFinite(Number(activity.ticketPrice)) ||
-          Number(activity.ticketPrice) < 0
-      )) {
-        setError("Enter a name and valid ticket price for every activity.");
+      if (
+        form.activities.some(
+          (activity) =>
+            !activity.name.trim() ||
+            !activity.organiserName.trim() ||
+            !Number.isFinite(Number(activity.ticketPrice)) ||
+            Number(activity.ticketPrice) < 0
+        )
+      ) {
+        setError(
+          "Enter an activity name, organising department/club and valid ticket price for every activity."
+        );
         return;
       }
     }
@@ -542,9 +594,10 @@ function SecretaryDashboard() {
       description: form.description.trim(),
       eventDate: form.eventDate,
       venue: form.venue.trim(),
-      ticketPrice: form.structure === "multi_activity"
-        ? 0
-        : Number(form.ticketPrice),
+      ticketPrice:
+        form.structure === "multi_activity"
+          ? 0
+          : Number(form.ticketPrice),
       capacity: Number(form.capacity),
       posterUrl: form.posterUrl.trim(),
       category: form.category,
@@ -556,6 +609,7 @@ function SecretaryDashboard() {
           ...(activity._id && { _id: activity._id }),
           name: activity.name.trim(),
           ticketPrice: Number(activity.ticketPrice),
+          organiserName: activity.organiserName.trim(),
         })),
       }),
     };
@@ -611,13 +665,25 @@ function SecretaryDashboard() {
     }
   };
 
-  const publishedCount = events.filter((event) => event.status === "published").length;
-  const draftCount = events.filter((event) => event.status === "draft").length;
+  const publishedCount = events.filter(
+    (event) => event.status === "published"
+  ).length;
+
+  const draftCount = events.filter(
+    (event) => event.status === "draft"
+  ).length;
 
   const filteredEvents = events.filter((event) => {
+    const searchText = search.toLowerCase();
+
     const matchesSearch =
-      event.title.toLowerCase().includes(search.toLowerCase()) ||
-      event.organiserName?.toLowerCase().includes(search.toLowerCase());
+      event.title?.toLowerCase().includes(searchText) ||
+      event.organiserName?.toLowerCase().includes(searchText) ||
+      (event.activities || []).some(
+        (activity) =>
+          activity.title?.toLowerCase().includes(searchText) ||
+          activity.organiserName?.toLowerCase().includes(searchText)
+      );
 
     const matchesStatus =
       statusFilter === "all" || event.status === statusFilter;
@@ -798,14 +864,16 @@ function SecretaryDashboard() {
                     value={form.structure}
                     onChange={(e) => {
                       const value = e.target.value;
+
                       setForm((previous) => ({
                         ...previous,
                         structure: value,
-                        activities: value === "multi_activity"
-                          ? (previous.activities.length
+                        activities:
+                          value === "multi_activity"
+                            ? previous.activities.length
                               ? previous.activities
-                              : [emptyActivity()])
-                          : [],
+                              : [emptyActivity()]
+                            : [],
                       }));
                     }}
                   >
@@ -832,6 +900,7 @@ function SecretaryDashboard() {
                   <div className="secretary-activity-panel">
                     <div className="secretary-activity-heading">
                       <h3>Activities & Ticket Prices</h3>
+
                       <button
                         type="button"
                         className="secretary-secondary-btn"
@@ -842,7 +911,10 @@ function SecretaryDashboard() {
                     </div>
 
                     {form.activities.map((activity, index) => (
-                      <div className="secretary-activity-row" key={activity._id || index}>
+                      <div
+                        className="secretary-activity-row"
+                        key={activity._id || index}
+                      >
                         <input
                           className="secretary-input"
                           placeholder={`Activity ${index + 1} name`}
@@ -866,6 +938,16 @@ function SecretaryDashboard() {
                           required
                         />
 
+                        <input
+                          className="secretary-input"
+                          placeholder="Department / Club"
+                          value={activity.organiserName}
+                          onChange={(e) =>
+                            updateActivity(index, "organiserName", e.target.value)
+                          }
+                          required
+                        />
+
                         <button
                           type="button"
                           className="secretary-icon-btn"
@@ -879,8 +961,9 @@ function SecretaryDashboard() {
                     ))}
 
                     <p className="secretary-activity-note">
-                      All activities share the main event's date, venue and registration capacity.
-                      Each activity has its own name and ticket price.
+                      All activities share the main event's date, venue and
+                      registration capacity. Each activity has its own name,
+                      ticket price and organising department or club.
                     </p>
                   </div>
                 )}
@@ -926,7 +1009,11 @@ function SecretaryDashboard() {
                   className="secretary-primary-btn"
                   disabled={saving}
                 >
-                  {saving ? "Saving..." : editingId ? "Save Changes" : "Create Event"}
+                  {saving
+                    ? "Saving..."
+                    : editingId
+                      ? "Save Changes"
+                      : "Create Event"}
                 </button>
               </div>
             </form>
@@ -1002,6 +1089,7 @@ function SecretaryDashboard() {
                       <span className={`secretary-status ${event.status}`}>
                         {event.status}
                       </span>
+
                       <span className="secretary-category">
                         {event.structure === "multi_activity"
                           ? "Multi-activity"
@@ -1010,6 +1098,7 @@ function SecretaryDashboard() {
                     </div>
 
                     <h3>{event.title}</h3>
+
                     <p className="secretary-event-description">
                       {event.description}
                     </p>
@@ -1019,6 +1108,7 @@ function SecretaryDashboard() {
                         <CalendarDays size={14} />
                         {formatDate(event.eventDate)}
                       </span>
+
                       <span>
                         <MapPin size={14} />
                         {event.venue}
@@ -1028,9 +1118,19 @@ function SecretaryDashboard() {
                     {event.structure === "multi_activity" ? (
                       <div className="secretary-activities-list">
                         <h4>Activities ({event.activities?.length || 0})</h4>
+
                         {(event.activities || []).map((activity) => (
-                          <div className="secretary-activity-item" key={activity._id}>
-                            <span>{activity.title}</span>
+                          <div
+                            className="secretary-activity-item"
+                            key={activity._id}
+                          >
+                            <div>
+                              <span>{activity.title}</span>
+                              {activity.organiserName && (
+                                <small>{activity.organiserName}</small>
+                              )}
+                            </div>
+
                             <span>₹{activity.ticketPrice}</span>
                           </div>
                         ))}
@@ -1042,7 +1142,10 @@ function SecretaryDashboard() {
                       </div>
                     )}
 
-                    <div className="secretary-event-capacity" style={{ marginTop: 13 }}>
+                    <div
+                      className="secretary-event-capacity"
+                      style={{ marginTop: 13 }}
+                    >
                       <span>Registration Capacity</span>
                       <strong>{event.capacity}</strong>
                     </div>
