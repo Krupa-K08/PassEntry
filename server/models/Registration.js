@@ -3,12 +3,20 @@ const mongoose = require("mongoose");
 
 const registrationSchema = new mongoose.Schema(
   {
+    bookingId: {
+      type: String,
+      required: true,
+      unique: true,
+      trim: true,
+    },
+
     student: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Student",
       required: true,
     },
 
+    // Parent event for standalone events; child activity for multi-activity events.
     event: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Event",
@@ -28,10 +36,15 @@ const registrationSchema = new mongoose.Schema(
       unique: true,
     },
 
+    qrCode: {
+      type: String,
+      default: null,
+    },
+
     status: {
       type: String,
-      enum: ["confirmed", "cancelled", "checked_in"],
-      default: "confirmed",
+      enum: ["pending", "confirmed", "cancelled", "checked_in"],
+      default: "pending",
     },
 
     paymentStatus: {
@@ -44,6 +57,27 @@ const registrationSchema = new mongoose.Schema(
       type: Number,
       default: 0,
       min: 0,
+    },
+
+    paymentMethod: {
+      type: String,
+      enum: ["free", "razorpay"],
+      required: true,
+    },
+
+    razorpayOrderId: {
+      type: String,
+      default: null,
+    },
+
+    razorpayPaymentId: {
+      type: String,
+      default: null,
+    },
+
+    razorpaySignature: {
+      type: String,
+      default: null,
     },
 
     checkedInAt: {
@@ -62,7 +96,7 @@ const registrationSchema = new mongoose.Schema(
   }
 );
 
-// A student can register only once for a particular event.
+// One registration per student per event/activity.
 registrationSchema.index(
   { student: 1, event: 1 },
   { unique: true }

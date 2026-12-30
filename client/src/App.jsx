@@ -1,16 +1,16 @@
-
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
-
 import Home from "./pages/Home";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
 import Events from "./pages/Events";
 import EventDetails from "./pages/EventDetails";
+import MyTickets from "./pages/MyTickets";
 import VerifyEmail from "./pages/VerifyEmail";
 import Profile from "./pages/Profile";
 import SecretaryDashboard from "./pages/SecretaryDashboard";
+import ForgotPassword from "./pages/ForgotPassword";
+import ResetPassword from "./pages/ResetPassword";
 
-// Checks whether the user is logged in and has the correct role
 function RoleRoute({ requiredRole, children }) {
   const token = localStorage.getItem("token");
   const storedUser = localStorage.getItem("student");
@@ -41,7 +41,6 @@ function RoleRoute({ requiredRole, children }) {
   return children;
 }
 
-// Profile is accessible to either logged-in role
 function ProfileRoute() {
   const token = localStorage.getItem("token");
   const student = localStorage.getItem("student");
@@ -70,7 +69,9 @@ function App() {
         <Route path="/register" element={<Register />} />
         <Route path="/verify-email" element={<VerifyEmail />} />
 
-        {/* Student Events Page */}
+        <Route path="/forgot-password" element={<ForgotPassword />} />
+        <Route path="/reset-password" element={<ResetPassword />} />
+
         <Route
           path="/events"
           element={
@@ -80,7 +81,6 @@ function App() {
           }
         />
 
-        {/* Individual Event Details - Students Only */}
         <Route
           path="/events/:id"
           element={
@@ -90,7 +90,15 @@ function App() {
           }
         />
 
-        {/* Secretary Dashboard */}
+        <Route
+          path="/my-tickets"
+          element={
+            <RoleRoute requiredRole="student">
+              <MyTickets />
+            </RoleRoute>
+          }
+        />
+
         <Route
           path="/secretary"
           element={
@@ -100,11 +108,7 @@ function App() {
           }
         />
 
-        {/* Profile - Both Roles */}
-        <Route
-          path="/profile"
-          element={<ProfileRoute />}
-        />
+        <Route path="/profile" element={<ProfileRoute />} />
 
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

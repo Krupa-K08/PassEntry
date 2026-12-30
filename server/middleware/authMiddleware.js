@@ -2,10 +2,7 @@
 const jwt = require("jsonwebtoken");
 const Student = require("../models/Student");
 
-// ==========================================
 // AUTHENTICATION MIDDLEWARE
-// ==========================================
-
 const protect = async (req, res, next) => {
   try {
     // Get token from Authorization header
@@ -70,10 +67,7 @@ const protect = async (req, res, next) => {
   }
 };
 
-
-// ==========================================
 // SECRETARY AUTHORIZATION MIDDLEWARE
-// ==========================================
 
 const secretaryOnly = (req, res, next) => {
   if (!req.student) {

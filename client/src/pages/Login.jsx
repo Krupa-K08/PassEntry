@@ -1,4 +1,3 @@
-
 import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
@@ -90,16 +89,14 @@ function Login() {
         );
       }
 
-      // Save authentication details.
       localStorage.setItem("token", data.token);
       localStorage.setItem("student", JSON.stringify(student));
 
-      // Redirect based on the role stored in MongoDB.
       if (student.role === "secretary") {
-  navigate("/secretary");
-} else {
-  navigate("/events");
-}
+        navigate("/secretary");
+      } else {
+        navigate("/events");
+      }
     } catch (error) {
       console.error("Login error:", error);
       setMessage(
@@ -110,25 +107,18 @@ function Login() {
     }
   };
 
-  const handleForgotPassword = () => {
-    setMessage("Password reset will be available soon.");
-  };
-
   return (
     <div className="login-page">
       <Navbar />
 
       <main className="login-container">
         <div className="login-card">
-
           <div className="login-icon">
             <Ticket size={30} />
           </div>
 
           <div className="login-heading">
-            <span className="login-eyebrow">
-              WELCOME BACK
-            </span>
+            <span className="login-eyebrow">WELCOME BACK</span>
 
             <h1>
               Login to PassEntry<span>.</span>
@@ -142,9 +132,7 @@ function Login() {
 
           <form onSubmit={handleSubmit}>
             <div className="login-field">
-              <label htmlFor="login-email">
-                College Email ID
-              </label>
+              <label htmlFor="login-email">College Email ID</label>
 
               <div className="login-input-wrapper">
                 <Mail size={18} />
@@ -164,17 +152,14 @@ function Login() {
 
             <div className="login-field">
               <div className="login-password-heading">
-                <label htmlFor="login-password">
-                  Password
-                </label>
+                <label htmlFor="login-password">Password</label>
 
-                <button
-                  type="button"
+                <Link
+                  to="/forgot-password"
                   className="forgot-password-link"
-                  onClick={handleForgotPassword}
                 >
                   Forgot password?
-                </button>
+                </Link>
               </div>
 
               <div className="login-input-wrapper">
@@ -230,7 +215,6 @@ function Login() {
           <p className="login-terms">
             Your college email is your identity on PassEntry.
           </p>
-
         </div>
       </main>
     </div>

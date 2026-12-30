@@ -1,6 +1,7 @@
-
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { QrCode } from "lucide-react";
+import EventAttendance from "../components/EventAttendance";
 import {
   Plus,
   CalendarDays,
@@ -429,7 +430,8 @@ function SecretaryDashboard() {
   const [form, setForm] = useState({ ...emptyForm });
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
-
+  const [attendanceEvent, setAttendanceEvent] = useState(null);
+  
   const authConfig = () => ({
     headers: {
       Authorization: `Bearer ${localStorage.getItem("token")}`,
@@ -748,6 +750,13 @@ function SecretaryDashboard() {
           </div>
         </section>
 
+          {attendanceEvent && (
+          <EventAttendance
+            event={attendanceEvent}
+            onClose={() => setAttendanceEvent(null)}
+          />
+        )}
+
         {showForm && (
           <section className="secretary-form-card">
             <div className="secretary-form-heading">
@@ -1021,6 +1030,7 @@ function SecretaryDashboard() {
         )}
 
         <section className="secretary-events-section">
+          
           <div className="secretary-events-heading">
             <div>
               <p className="secretary-eyebrow">EVENT MANAGEMENT</p>
@@ -1151,6 +1161,16 @@ function SecretaryDashboard() {
                     </div>
 
                     <div className="secretary-event-actions">
+                      {event.status === "published" && (
+                       <button
+                        type="button"
+                        className="secretary-secondary-btn"
+                        onClick={() => setAttendanceEvent(event)}
+                       >
+                      <QrCode size={14} />
+                      Attendance
+                      </button>
+                    )}
                       <button
                         className="secretary-secondary-btn"
                         onClick={() => openEditForm(event)}

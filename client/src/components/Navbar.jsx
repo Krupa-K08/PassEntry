@@ -1,4 +1,3 @@
-
 import { useState } from "react";
 import { Link, NavLink, useNavigate } from "react-router-dom";
 import { Ticket, UserCircle, LogOut } from "lucide-react";
@@ -33,7 +32,10 @@ function Navbar() {
         <NavLink to="/" end>Home</NavLink>
 
         {user?.role === "student" && (
-          <NavLink to="/events">Events</NavLink>
+          <>
+            <NavLink to="/events">Events</NavLink>
+            <NavLink to="/my-tickets">My Tickets</NavLink>
+          </>
         )}
 
         {user?.role === "secretary" && (
