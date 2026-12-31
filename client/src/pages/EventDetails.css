@@ -1,8 +1,8 @@
-
 .event-details-page {
   min-height: 100vh;
   background: #151515;
   color: #FFFFFF;
+  overflow-x: hidden;
 }
 
 .event-details-container {
@@ -10,6 +10,11 @@
   max-width: 1250px;
   margin: 0 auto;
   padding: 35px 0 80px;
+  box-sizing: border-box;
+}
+
+.event-details-container * {
+  box-sizing: border-box;
 }
 
 .event-back-btn {
@@ -30,9 +35,11 @@
   color: #E6A36B;
 }
 
+/* Event Hero */
+
 .event-details-hero {
   display: grid;
-  grid-template-columns: 0.95fr 1.05fr;
+  grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
   gap: 45px;
   align-items: center;
   margin-bottom: 75px;
@@ -40,6 +47,7 @@
 
 .event-details-poster {
   height: 390px;
+  min-width: 0;
   overflow: hidden;
   border-radius: 15px;
   background: #242424;
@@ -49,6 +57,11 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
+  display: block;
+}
+
+.event-details-intro {
+  min-width: 0;
 }
 
 .event-details-eyebrow {
@@ -60,8 +73,9 @@
 }
 
 .event-details-intro h1 {
-  font-size: clamp(32px, 4vw, 48px);
+  font-size: clamp(30px, 4vw, 48px);
   line-height: 1.15;
+  overflow-wrap: anywhere;
   margin: 14px 0 18px;
 }
 
@@ -70,12 +84,14 @@
   line-height: 1.8;
   font-size: 15px;
   white-space: pre-line;
+  overflow-wrap: anywhere;
 }
 
 .event-details-organiser {
   margin: 22px 0;
   color: #B5ADA5;
   font-size: 13px;
+  overflow-wrap: anywhere;
 }
 
 .event-details-organiser strong {
@@ -91,21 +107,29 @@
 
 .event-details-meta > div {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 12px;
   color: #D3CCC5;
   font-size: 14px;
+  line-height: 1.5;
+  min-width: 0;
+}
+
+.event-details-meta span {
+  overflow-wrap: anywhere;
 }
 
 .event-details-meta svg {
   color: #C47A45;
   flex-shrink: 0;
+  margin-top: 2px;
 }
 
 /* Activity Section */
 
 .event-activities-section {
   margin-bottom: 55px;
+  min-width: 0;
 }
 
 .event-activities-heading {
@@ -120,6 +144,7 @@
 .standalone-event-section h2 {
   font-size: 27px;
   margin: 10px 0;
+  overflow-wrap: anywhere;
 }
 
 .event-activities-heading p,
@@ -137,6 +162,7 @@
   font-size: 11px;
   letter-spacing: 1px;
   white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .event-activities-grid {
@@ -146,6 +172,7 @@
 }
 
 .event-activity-card {
+  min-width: 0;
   background: #242424;
   border: 1px solid #38312C;
   border-radius: 13px;
@@ -179,21 +206,25 @@
   border-radius: 10px;
   color: #E6A36B;
   background: #38291F;
+  flex-shrink: 0;
 }
 
 .activity-selected-icon {
   color: #E6A36B;
+  flex-shrink: 0;
 }
 
 .event-activity-card h3 {
   font-size: 19px;
   margin-bottom: 9px;
+  overflow-wrap: anywhere;
 }
 
 .activity-organiser {
   color: #B5ADA5;
   font-size: 13px;
   min-height: 35px;
+  overflow-wrap: anywhere;
 }
 
 .activity-card-bottom {
@@ -209,6 +240,7 @@
 .activity-card-bottom > div {
   display: grid;
   gap: 5px;
+  min-width: 0;
 }
 
 .activity-card-bottom small,
@@ -226,6 +258,7 @@
 .activity-card-bottom > span {
   color: #B5ADA5;
   font-size: 11px;
+  text-align: right;
 }
 
 .activity-select-btn {
@@ -260,12 +293,18 @@
   border-radius: 13px;
   padding: 30px;
   margin-bottom: 40px;
+  min-width: 0;
+}
+
+.standalone-event-section > div:first-child {
+  min-width: 0;
 }
 
 .standalone-price {
   display: grid;
   gap: 8px;
   text-align: right;
+  flex-shrink: 0;
 }
 
 .standalone-price strong {
@@ -284,22 +323,30 @@
   background: #242424;
   border: 1px solid #68452F;
   border-radius: 13px;
+  min-width: 0;
+}
+
+.event-selection-summary > div:first-child {
+  min-width: 0;
 }
 
 .event-selection-summary h3 {
   margin: 9px 0 5px;
   font-size: 19px;
+  overflow-wrap: anywhere;
 }
 
 .event-selection-summary p {
   color: #B5ADA5;
   font-size: 13px;
+  line-height: 1.6;
 }
 
 .event-summary-action {
   display: flex;
   align-items: center;
   gap: 25px;
+  flex-shrink: 0;
 }
 
 .event-summary-action > strong {
@@ -323,6 +370,7 @@
   font-weight: 700;
   cursor: pointer;
   transition: background 0.2s ease;
+  white-space: nowrap;
 }
 
 .event-primary-btn:hover:not(:disabled) {
@@ -332,6 +380,20 @@
 .event-primary-btn:disabled {
   opacity: 0.4;
   cursor: not-allowed;
+}
+
+/* Booking Confirmation */
+
+.event-selection-summary:has(img[alt="Your event ticket QR code"]) {
+  width: 100%;
+  overflow: hidden;
+}
+
+.event-selection-summary img {
+  display: block;
+  height: auto;
+  object-fit: contain;
+  margin: 0 auto;
 }
 
 /* Loading and Error */
@@ -345,69 +407,215 @@
   gap: 15px;
   text-align: center;
   color: #B5ADA5;
+  overflow-wrap: anywhere;
 }
 
 .event-details-state h2 {
   color: #FFFFFF;
 }
 
-/* Responsive */
+/* Tablet */
 
-@media (max-width: 900px) {
+@media (max-width: 1000px) {
   .event-details-container {
     width: 90%;
   }
 
   .event-details-hero {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: 28px;
+  }
+
+  .event-details-poster {
+    height: 330px;
+  }
+
+  .event-activities-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .event-selection-summary {
+    gap: 18px;
+  }
+
+  .event-summary-action {
+    gap: 15px;
+  }
+}
+
+/* Smaller tablets and large phones */
+
+@media (max-width: 760px) {
+  .event-details-hero {
+    grid-template-columns: 1fr;
+    gap: 25px;
+    margin-bottom: 55px;
   }
 
   .event-details-poster {
     height: 350px;
   }
 
-  .event-activities-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .event-details-intro h1 {
+    font-size: 36px;
+  }
+
+  .event-selection-summary {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .event-summary-action {
+    width: 100%;
+    justify-content: space-between;
   }
 }
+
+/* Mobile */
 
 @media (max-width: 600px) {
   .event-details-container {
     width: 92%;
-    padding-top: 25px;
+    padding-top: 22px;
+    padding-bottom: 55px;
+  }
+
+  .event-back-btn {
+    margin-bottom: 22px;
+    font-size: 13px;
   }
 
   .event-details-poster {
     height: 240px;
+    border-radius: 11px;
   }
 
   .event-details-hero {
-    margin-bottom: 50px;
+    margin-bottom: 45px;
   }
 
   .event-details-intro h1 {
     font-size: 31px;
   }
 
+  .event-details-intro > p {
+    font-size: 14px;
+    line-height: 1.7;
+  }
+
+  .event-details-meta {
+    gap: 13px;
+    margin-top: 20px;
+  }
+
+  .event-details-meta > div {
+    font-size: 13px;
+  }
+
+  .event-activities-section {
+    margin-bottom: 40px;
+  }
+
   .event-activities-heading {
     align-items: flex-start;
     flex-direction: column;
+    gap: 12px;
+  }
+
+  .event-activities-heading h2,
+  .standalone-event-section h2 {
+    font-size: 23px;
   }
 
   .event-activities-grid {
     grid-template-columns: 1fr;
+    gap: 14px;
+  }
+
+  .event-activity-card {
+    padding: 19px;
+  }
+
+  .activity-organiser {
+    min-height: auto;
   }
 
   .standalone-event-section,
   .event-selection-summary {
     align-items: flex-start;
     flex-direction: column;
-    padding: 22px;
+    padding: 20px;
+    gap: 18px;
+  }
+
+  .standalone-event-section {
+    margin-bottom: 30px;
+  }
+
+  .standalone-price {
+    text-align: left;
   }
 
   .event-summary-action {
     width: 100%;
     justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .event-summary-action > strong {
+    font-size: 21px;
+  }
+
+  .event-primary-btn {
+    padding: 12px 17px;
+    font-size: 12px;
+  }
+
+  .event-selection-summary:has(img[alt="Your event ticket QR code"]) {
+    padding: 25px 15px;
+  }
+}
+
+/* Small phones */
+
+@media (max-width: 380px) {
+  .event-details-container {
+    width: 94%;
+  }
+
+  .event-details-poster {
+    height: 210px;
+  }
+
+  .event-details-intro h1 {
+    font-size: 27px;
+  }
+
+  .event-details-eyebrow {
+    font-size: 10px;
+    letter-spacing: 1.5px;
+  }
+
+  .event-activity-card {
+    padding: 16px;
+  }
+
+  .activity-card-bottom {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .activity-card-bottom > span {
+    text-align: left;
+  }
+
+  .event-summary-action {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .event-summary-action .event-primary-btn {
+    width: 100%;
   }
 }

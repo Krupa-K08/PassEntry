@@ -1,4 +1,4 @@
-
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   ArrowRight,
@@ -7,40 +7,92 @@ import {
   ShieldCheck,
   MapPin,
   Clock,
-  Search
+  Search,
 } from "lucide-react";
 
 import Navbar from "../components/Navbar";
 import Footer from "../components/Footer";
-
-const upcomingEvents = [
-  {
-    day: "12",
-    month: "DEC",
-    name: "Annual Cultural Night",
-    category: "CULTURAL",
-    time: "5:00 PM onwards",
-    venue: "Main College Auditorium"
-  },
-  {
-    day: "15",
-    month: "DEC",
-    name: "Tech Hackathon 2026",
-    category: "TECHNICAL",
-    time: "9:00 AM onwards",
-    venue: "Innovation Centre"
-  },
-  {
-    day: "19",
-    month: "DEC",
-    name: "Battle of Bands",
-    category: "MUSIC",
-    time: "6:00 PM onwards",
-    venue: "College Amphitheatre"
-  }
-];
+import API from "../api/axios";
 
 function Home() {
+  const [upcomingEvents, setUpcomingEvents] = useState([]);
+  const [loadingEvents, setLoadingEvents] = useState(true);
+  const [eventsError, setEventsError] = useState("");
+
+  useEffect(() => {
+    let isMounted = true;
+
+    const fetchUpcomingEvents = async () => {
+      try {
+        setLoadingEvents(true);
+        setEventsError("");
+
+        const response = await API.get("/api/events");
+
+        if (!isMounted) return;
+
+        const events = response.data.events || [];
+
+        // Show only the next three upcoming events.
+        const sortedEvents = [...events]
+          .filter(
+            (event) =>
+              event.eventDate &&
+              new Date(event.eventDate).getTime() >= Date.now()
+          )
+          .sort(
+            (a, b) =>
+              new Date(a.eventDate) - new Date(b.eventDate)
+          )
+          .slice(0, 3);
+
+        setUpcomingEvents(sortedEvents);
+      } catch (error) {
+        if (!isMounted) return;
+
+        console.error("Failed to load upcoming events:", error);
+        setEventsError(
+          error.response?.data?.message ||
+            "Unable to load upcoming events. Please try again."
+        );
+      } finally {
+        if (isMounted) {
+          setLoadingEvents(false);
+        }
+      }
+    };
+
+    fetchUpcomingEvents();
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  const formatDay = (date) => {
+    return new Date(date).toLocaleDateString("en-IN", {
+      day: "2-digit",
+    });
+  };
+
+  const formatMonth = (date) => {
+    return new Date(date)
+      .toLocaleDateString("en-IN", {
+        month: "short",
+      })
+      .toUpperCase();
+  };
+
+  const formatTime = (date) => {
+    return (
+      new Date(date).toLocaleTimeString("en-IN", {
+        hour: "numeric",
+        minute: "2-digit",
+        hour12: true,
+      }) + " onwards"
+    );
+  };
+
   return (
     <div>
       <Navbar />
@@ -115,7 +167,9 @@ function Home() {
           <div className="section-heading">
             <div>
               <p className="eyebrow">DON'T MISS OUT</p>
-              <h2>Upcoming <span>Events</span></h2>
+              <h2>
+                Upcoming <span>Events</span>
+              </h2>
               <p className="section-description">
                 Your next unforgettable campus experience is waiting.
               </p>
@@ -127,32 +181,63 @@ function Home() {
           </div>
 
           <div className="upcoming-list">
-            {upcomingEvents.map((event, index) => (
-              <div className="upcoming-item" key={event.name}>
-                <div className="event-date">
-                  <strong>{event.day}</strong>
-                  <span>{event.month}</span>
-                </div>
-
-                <div className="event-info">
-                  <span className="event-category">{event.category}</span>
-                  <h3>{event.name}</h3>
-
-                  <div className="event-meta">
-                    <span><Clock size={14} /> {event.time}</span>
-                    <span><MapPin size={14} /> {event.venue}</span>
-                  </div>
-                </div>
-
-                <Link
-                  to="/events"
-                  className="event-arrow"
-                  aria-label={`View ${event.name}`}
-                >
-                  <ArrowRight size={20} />
+            {loadingEvents ? (
+              <div className="upcoming-message">
+                <p>Loading upcoming events...</p>
+              </div>
+            ) : eventsError ? (
+              <div className="upcoming-message">
+                <p>{eventsError}</p>
+                <Link to="/events" className="view-all">
+                  Explore Events <ArrowRight size={16} />
                 </Link>
               </div>
-            ))}
+            ) : upcomingEvents.length === 0 ? (
+              <div className="upcoming-message">
+                <CalendarDays size={30} />
+                <h3>No Upcoming Events Yet</h3>
+                <p>
+                  New campus experiences will appear here once they are published.
+                </p>
+              </div>
+            ) : (
+              upcomingEvents.map((event) => (
+                <div className="upcoming-item" key={event._id}>
+                  <div className="event-date">
+                    <strong>{formatDay(event.eventDate)}</strong>
+                    <span>{formatMonth(event.eventDate)}</span>
+                  </div>
+
+                  <div className="event-info">
+                    <span className="event-category">
+                      {event.category?.toUpperCase()}
+                    </span>
+
+                    <h3>{event.title}</h3>
+
+                    <div className="event-meta">
+                      <span>
+                        <Clock size={14} />
+                        {formatTime(event.eventDate)}
+                      </span>
+
+                      <span>
+                        <MapPin size={14} />
+                        {event.venue}
+                      </span>
+                    </div>
+                  </div>
+
+                  <Link
+                    to={`/events/${event._id}`}
+                    className="event-arrow"
+                    aria-label={`View ${event.title}`}
+                  >
+                    <ArrowRight size={20} />
+                  </Link>
+                </div>
+              ))
+            )}
           </div>
         </section>
 
@@ -160,7 +245,9 @@ function Home() {
         <section className="how-section">
           <div className="how-heading">
             <p className="eyebrow">SIMPLE. QUICK. SEAMLESS.</p>
-            <h2>How PassEntry <span>Works</span></h2>
+            <h2>
+              How PassEntry <span>Works</span>
+            </h2>
             <p className="section-description">
               Three simple steps between you and your next big experience.
             </p>
@@ -168,21 +255,27 @@ function Home() {
 
           <div className="steps-grid">
             <div className="step-card">
-              <div className="step-icon"><Search size={27} /></div>
+              <div className="step-icon">
+                <Search size={27} />
+              </div>
               <span className="step-number">01</span>
               <h3>Discover Events</h3>
               <p>Explore exciting events happening around your campus.</p>
             </div>
 
             <div className="step-card">
-              <div className="step-icon"><Ticket size={27} /></div>
+              <div className="step-icon">
+                <Ticket size={27} />
+              </div>
               <span className="step-number">02</span>
               <h3>Book Your Pass</h3>
               <p>Register for your favourite event and secure your ticket.</p>
             </div>
 
             <div className="step-card">
-              <div className="step-icon"><ShieldCheck size={27} /></div>
+              <div className="step-icon">
+                <ShieldCheck size={27} />
+              </div>
               <span className="step-number">03</span>
               <h3>Scan & Enter</h3>
               <p>Show your unique QR ticket and enjoy a hassle-free entry.</p>

@@ -642,9 +642,10 @@ const getEventAttendance = async (req, res) => {
    SECRETARY: SCAN AND CHECK IN TICKET
 ========================================= */
 
+
 const checkInTicket = async (req, res) => {
   try {
-    const { qrValue } = req.body;
+    const { qrValue, eventId } = req.body;
 
     if (!qrValue || typeof qrValue !== "string") {
       return res.status(400).json({
@@ -653,7 +654,38 @@ const checkInTicket = async (req, res) => {
       });
     }
 
-    // Our generated QR contains PASSENTRY:<token>.
+    if (!eventId || !mongoose.Types.ObjectId.isValid(eventId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid event selection.",
+      });
+    }
+
+    const selectedEvent = await Event.findById(eventId);
+
+    if (!selectedEvent || selectedEvent.status !== "published") {
+      return res.status(404).json({
+        success: false,
+        message: "Selected event is unavailable.",
+      });
+    }
+
+    // A parent event accepts tickets for its child activities.
+    let allowedEventIds = [selectedEvent._id.toString()];
+
+    if (
+      selectedEvent.structure === "multi_activity" &&
+      !selectedEvent.parentEvent
+    ) {
+      const activities = await Event.find({
+        parentEvent: selectedEvent._id,
+      }).select("_id");
+
+      allowedEventIds.push(
+        ...activities.map((activity) => activity._id.toString())
+      );
+    }
+
     const qrToken = qrValue.trim().replace(/^PASSENTRY:/i, "");
 
     const registration = await Registration.findOne({
@@ -664,6 +696,17 @@ const checkInTicket = async (req, res) => {
       return res.status(404).json({
         success: false,
         message: "Invalid PassEntry ticket. Registration not found.",
+      });
+    }
+
+    // Make sure the ticket belongs to the selected event.
+    if (
+      !registration.event ||
+      !allowedEventIds.includes(registration.event._id.toString())
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "This ticket belongs to a different event.",
       });
     }
 
@@ -686,21 +729,14 @@ const checkInTicket = async (req, res) => {
       });
     }
 
-    if (
-      !registration.event ||
-      registration.event.status !== "published"
-    ) {
+    if (registration.event.status !== "published") {
       return res.status(400).json({
         success: false,
         message: "This event is not available for check-in.",
       });
     }
 
-    /*
-      Atomic update:
-      Only one request can change confirmed -> checked_in.
-      Simultaneous or repeated scans cannot count twice.
-    */
+    // Atomic update prevents duplicate check-ins.
     const checkedInRegistration =
       await Registration.findOneAndUpdate(
         {
@@ -715,9 +751,7 @@ const checkInTicket = async (req, res) => {
             checkedInBy: req.student._id,
           },
         },
-        {
-          new: true,
-        }
+        { new: true }
       ).populate("student", "name email rollNumber");
 
     if (!checkedInRegistration) {
@@ -746,8 +780,7 @@ const checkInTicket = async (req, res) => {
       attendee: {
         name: checkedInRegistration.student?.name || "Unknown",
         email: checkedInRegistration.student?.email || "",
-        rollNumber:
-          checkedInRegistration.student?.rollNumber || "",
+        rollNumber: checkedInRegistration.student?.rollNumber || "",
         ticketCode: checkedInRegistration.ticketCode,
         checkedInAt: checkedInRegistration.checkedInAt,
       },
