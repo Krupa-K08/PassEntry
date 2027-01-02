@@ -1,25 +1,15 @@
 const crypto = require("crypto");
 const mongoose = require("mongoose");
-const Razorpay = require("razorpay");
 const QRCode = require("qrcode");
 
 const Event = require("../models/Event");
 const Registration = require("../models/Registration");
 
-const razorpay =
-  process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET
-    ? new Razorpay({
-        key_id: process.env.RAZORPAY_KEY_ID,
-        key_secret: process.env.RAZORPAY_KEY_SECRET,
-      })
-    : null;
-
 const generateCode = (prefix) =>
   `${prefix}-${crypto.randomBytes(6).toString("hex").toUpperCase()}`;
 
-const generateQr = async (qrToken) => {
-  return QRCode.toDataURL(`PASSENTRY:${qrToken}`);
-};
+const generateQr = async (qrToken) =>
+  QRCode.toDataURL(`PASSENTRY:${qrToken}`);
 
 const isStudent = (req, res) => {
   if (req.student.role !== "student") {
@@ -42,14 +32,19 @@ const getBookableEvent = async (eventId) => {
   const event = await Event.findById(eventId);
 
   if (!event || event.status !== "published") {
-    return { error: "This event is not available for registration.", status: 404 };
+    return {
+      error: "This event is not available for registration.",
+      status: 404,
+    };
   }
 
   if (new Date(event.eventDate) < new Date()) {
-    return { error: "Registration for this event has closed.", status: 400 };
+    return {
+      error: "Registration for this event has closed.",
+      status: 400,
+    };
   }
 
-  // A multi-activity parent cannot be booked directly.
   if (event.structure === "multi_activity" && !event.parentEvent) {
     return {
       error: "Please select an individual activity.",
@@ -89,7 +84,10 @@ const releaseSeat = async (eventId) => {
   );
 };
 
-// FREE EVENT REGISTRATION
+/* =========================================
+   FREE EVENT REGISTRATION
+========================================= */
+
 const registerFreeEvent = async (req, res) => {
   let seatClaimed = false;
   let registration = null;
@@ -98,7 +96,6 @@ const registerFreeEvent = async (req, res) => {
     if (!isStudent(req, res)) return;
 
     const { eventId } = req.body;
-
     const result = await getBookableEvent(eventId);
 
     if (result.error) {
@@ -196,13 +193,15 @@ const registerFreeEvent = async (req, res) => {
   }
 };
 
-// CREATE RAZORPAY ORDER
+/* =========================================
+   CREATE SIMULATED PAYMENT SESSION
+========================================= */
+
 const createPaymentOrder = async (req, res) => {
   try {
     if (!isStudent(req, res)) return;
 
     const { eventId } = req.body;
-
     const result = await getBookableEvent(eventId);
 
     if (result.error) {
@@ -222,84 +221,90 @@ const createPaymentOrder = async (req, res) => {
       });
     }
 
-    const existing = await Registration.findOne({
+    let registration = await Registration.findOne({
       student: req.student._id,
       event: event._id,
     });
 
-    if (existing) {
-      if (
-        existing.status === "pending" &&
-        existing.paymentStatus === "pending" &&
-        existing.razorpayOrderId
-      ) {
-        return res.status(200).json({
-          success: true,
-          message: "Continue with your existing payment.",
-          order: {
-            id: existing.razorpayOrderId,
-            amount: Math.round(amount * 100),
-            currency: "INR",
-          },
-          key: process.env.RAZORPAY_KEY_ID,
-          bookingId: existing.bookingId,
-        });
-      }
-
+    // A completed booking must never be duplicated.
+    if (
+      registration &&
+      ["confirmed", "checked_in"].includes(registration.status)
+    ) {
       return res.status(409).json({
         success: false,
-        message: "You already have a registration for this event.",
+        message: "You already have a confirmed registration for this event.",
       });
     }
 
-    const bookingId = generateCode("PE");
-    const ticketCode = generateCode("TKT");
-    const qrToken = crypto.randomBytes(32).toString("hex");
+    // Reuse an active demo payment session.
+    if (
+      registration &&
+      registration.status === "pending" &&
+      registration.paymentStatus === "pending" &&
+      registration.paymentMethod === "simulation" &&
+      registration.paymentReference
+    ) {
+      return res.status(200).json({
+        success: true,
+        message: "Continue with your existing demo payment.",
+        paymentSession: {
+          paymentReference: registration.paymentReference,
+          amount,
+          currency: "INR",
+          bookingId: registration.bookingId,
+          eventTitle: event.title,
+        },
+      });
+    }
 
-    const order = await razorpay.orders.create({
-      amount: Math.round(amount * 100),
-      currency: "INR",
-      receipt: bookingId,
-      notes: {
-        bookingId,
-        studentId: req.student._id.toString(),
-        eventId: event._id.toString(),
-      },
-    });
+    const paymentReference = `PE-DEMO-${crypto
+      .randomBytes(8)
+      .toString("hex")
+      .toUpperCase()}`;
 
-    const registration = await Registration.create({
-      bookingId,
-      student: req.student._id,
-      event: event._id,
-      ticketCode,
-      qrToken,
-      status: "pending",
-      paymentStatus: "pending",
-      amountPaid: 0,
-      paymentMethod: "razorpay",
-      razorpayOrderId: order.id,
-    });
+    if (registration) {
+      // Retry a previously failed or cancelled payment.
+      registration.status = "pending";
+      registration.paymentStatus = "pending";
+      registration.paymentMethod = "simulation";
+      registration.paymentReference = paymentReference;
+      registration.amountPaid = 0;
+      registration.qrCode = null;
+
+      await registration.save();
+    } else {
+      registration = await Registration.create({
+        bookingId: generateCode("PE"),
+        student: req.student._id,
+        event: event._id,
+        ticketCode: generateCode("TKT"),
+        qrToken: crypto.randomBytes(32).toString("hex"),
+        status: "pending",
+        paymentStatus: "pending",
+        amountPaid: 0,
+        paymentMethod: "simulation",
+        paymentReference,
+      });
+    }
 
     return res.status(201).json({
       success: true,
-      message: "Payment order created.",
-      order: {
-        id: order.id,
-        amount: order.amount,
-        currency: order.currency,
-      },
-      key: process.env.RAZORPAY_KEY_ID,
-      bookingId: registration.bookingId,
-      student: {
-        name: req.student.name,
-        email: req.student.email,
-      },
-      event: {
-        title: event.title,
+      message: "Demo payment session created.",
+      paymentSession: {
+        paymentReference: registration.paymentReference,
+        amount,
+        currency: "INR",
+        bookingId: registration.bookingId,
+        eventTitle: event.title,
+        student: {
+          name: req.student.name,
+          email: req.student.email,
+        },
       },
     });
   } catch (error) {
-    console.error("Create payment order error:", error);
+    console.error("Create demo payment session error:", error);
 
     if (error.code === 11000) {
       return res.status(409).json({
@@ -310,189 +315,207 @@ const createPaymentOrder = async (req, res) => {
 
     return res.status(500).json({
       success: false,
-      message: "Unable to create payment order.",
+      message: "Unable to create demo payment session.",
     });
   }
 };
 
-// VERIFY PAYMENT AND GENERATE QR
+/* =========================================
+   PROCESS SIMULATED PAYMENT
+========================================= */
 
 const verifyPayment = async (req, res) => {
   try {
     if (!isStudent(req, res)) return;
 
-    const {
-      razorpay_order_id,
-      razorpay_payment_id,
-      razorpay_signature,
-    } = req.body;
+    const { paymentReference, outcome, paymentMethod } = req.body;
 
-    if (
-      !razorpay_order_id ||
-      !razorpay_payment_id ||
-      !razorpay_signature
-    ) {
+    if (!paymentReference || typeof paymentReference !== "string") {
       return res.status(400).json({
         success: false,
-        message: "Payment verification details are incomplete.",
+        message: "Payment reference is required.",
+      });
+    }
+
+    if (!["success", "failure"].includes(outcome)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid demo payment outcome.",
+      });
+    }
+
+    const allowedMethods = [
+      "upi",
+      "card",
+      "netbanking",
+      "wallet",
+    ];
+
+    if (!allowedMethods.includes(paymentMethod)) {
+      return res.status(400).json({
+        success: false,
+        message: "Please select a valid payment method.",
       });
     }
 
     const registration = await Registration.findOne({
       student: req.student._id,
-      razorpayOrderId: razorpay_order_id,
-      paymentMethod: "razorpay",
+      paymentReference,
+      paymentMethod: "simulation",
     });
 
     if (!registration) {
       return res.status(404).json({
         success: false,
-        message: "Payment order not found.",
+        message: "Demo payment session not found.",
       });
     }
 
-    // Idempotency: repeated verification must not create another ticket.
+    // Idempotency: never issue another ticket for a confirmed payment.
     if (
       registration.status === "confirmed" &&
       registration.paymentStatus === "paid"
     ) {
       return res.status(200).json({
         success: true,
-        message: "Payment already verified.",
+        message: "Payment already completed.",
         registration: {
           bookingId: registration.bookingId,
           ticketCode: registration.ticketCode,
           qrCode: registration.qrCode,
+          amountPaid: registration.amountPaid,
+          paymentStatus: registration.paymentStatus,
           status: registration.status,
         },
       });
     }
 
-    if (registration.status !== "pending") {
-      return res.status(400).json({
-        success: false,
-        message: "This registration is no longer pending.",
-      });
-    }
-
-    const expectedSignature = crypto
-      .createHmac("sha256", process.env.RAZORPAY_KEY_SECRET)
-      .update(`${razorpay_order_id}|${razorpay_payment_id}`)
-      .digest("hex");
-
-    const received = Buffer.from(razorpay_signature);
-    const expected = Buffer.from(expectedSignature);
-
     if (
-      received.length !== expected.length ||
-      !crypto.timingSafeEqual(received, expected)
+      registration.status !== "pending" ||
+      registration.paymentStatus !== "pending"
     ) {
       return res.status(400).json({
         success: false,
-        message: "Payment signature verification failed.",
+        message: "This payment session is no longer active. Please retry.",
       });
     }
 
-    // Verify payment status directly with Razorpay as well.
-    const payment = await razorpay.payments.fetch(
-      razorpay_payment_id
-    );
+    // Demo failure: no ticket is confirmed or generated.
+    if (outcome === "failure") {
+      registration.status = "cancelled";
+      registration.paymentStatus = "failed";
 
-    if (
-      payment.order_id !== razorpay_order_id ||
-      payment.status !== "captured"
-    ) {
-      return res.status(400).json({
+      await registration.save();
+
+      return res.status(200).json({
         success: false,
-        message: "Payment has not been successfully captured.",
+        paymentFailed: true,
+        message: "Demo payment failed. You can try again.",
       });
     }
 
     const event = await Event.findById(registration.event);
 
     if (!event || event.status !== "published") {
+      registration.status = "cancelled";
+      registration.paymentStatus = "failed";
+      await registration.save();
+
       return res.status(400).json({
         success: false,
         message: "This event is no longer available.",
       });
     }
 
-    const qrCode = await generateQr(registration.qrToken);
+    if (new Date(event.eventDate) < new Date()) {
+      registration.status = "cancelled";
+      registration.paymentStatus = "failed";
+      await registration.save();
 
-    // Claim capacity only after payment is verified.
+      return res.status(400).json({
+        success: false,
+        message: "Registration for this event has closed.",
+      });
+    }
+
+    // Claim capacity only when the demo payment succeeds.
     const availableEvent = await claimSeat(event._id);
 
     if (!availableEvent) {
-      // Payment was received but capacity is unavailable.
-      // Attempt an automatic refund; no ticket is issued.
-      try {
-        await razorpay.payments.refund(razorpay_payment_id);
+      registration.status = "cancelled";
+      registration.paymentStatus = "failed";
+      await registration.save();
 
-        registration.status = "cancelled";
-        registration.paymentStatus = "refunded";
-        registration.razorpayPaymentId = razorpay_payment_id;
-        registration.razorpaySignature = razorpay_signature;
-        await registration.save();
-
-        return res.status(409).json({
-          success: false,
-          message:
-            "The event became full. Your payment refund has been requested.",
-        });
-      } catch (refundError) {
-        console.error("Automatic refund error:", refundError);
-
-        return res.status(500).json({
-          success: false,
-          message:
-            "Payment succeeded but the event is full. Please contact the PassEntry administrator for a refund.",
-        });
-      }
+      return res.status(409).json({
+        success: false,
+        message: "Sorry, this event is fully booked.",
+      });
     }
 
-    registration.status = "confirmed";
-    registration.paymentStatus = "paid";
-    registration.amountPaid = payment.amount / 100;
-    registration.razorpayPaymentId = razorpay_payment_id;
-    registration.razorpaySignature = razorpay_signature;
-    registration.qrCode = qrCode;
+    try {
+      const qrCode = await generateQr(registration.qrToken);
 
-    await registration.save();
+      registration.status = "confirmed";
+      registration.paymentStatus = "paid";
+      registration.amountPaid = Number(event.ticketPrice);
+      registration.qrCode = qrCode;
 
-    return res.status(200).json({
-      success: true,
-      message: "Payment verified! Your ticket is confirmed.",
-      registration: {
-        bookingId: registration.bookingId,
-        ticketCode: registration.ticketCode,
-        qrCode: registration.qrCode,
-        amountPaid: registration.amountPaid,
-        paymentStatus: registration.paymentStatus,
-        status: registration.status,
-      },
-    });
+      await registration.save();
+
+      return res.status(200).json({
+        success: true,
+        message: "Demo payment successful! Your ticket is confirmed.",
+        demo: true,
+        registration: {
+          bookingId: registration.bookingId,
+          ticketCode: registration.ticketCode,
+          qrCode: registration.qrCode,
+          amountPaid: registration.amountPaid,
+          paymentStatus: registration.paymentStatus,
+          status: registration.status,
+        },
+      });
+    } catch (error) {
+      // Release the seat if ticket creation or saving fails.
+      await releaseSeat(event._id);
+      throw error;
+    }
   } catch (error) {
-    console.error("Payment verification error:", error);
+    console.error("Demo payment processing error:", error);
 
     return res.status(500).json({
       success: false,
-      message: "Unable to verify payment.",
+      message: "Unable to process demo payment.",
     });
   }
 };
 
-// MARK A PAYMENT ATTEMPT AS FAILED
+/* =========================================
+   MARK A PAYMENT ATTEMPT AS FAILED
+========================================= */
+
 const paymentFailed = async (req, res) => {
   try {
     if (!isStudent(req, res)) return;
 
-    const { orderId } = req.body;
+    const { paymentReference, orderId } = req.body;
 
-    const registration = await Registration.findOne({
-      student: req.student._id,
-      razorpayOrderId: orderId,
-      status: "pending",
-    });
+    // Supports the new demo reference and legacy Razorpay order ID.
+    const query = paymentReference
+      ? {
+          student: req.student._id,
+          paymentReference,
+          paymentMethod: "simulation",
+          status: "pending",
+        }
+      : {
+          student: req.student._id,
+          razorpayOrderId: orderId,
+          paymentMethod: "razorpay",
+          status: "pending",
+        };
+
+    const registration = await Registration.findOne(query);
 
     if (!registration) {
       return res.status(404).json({
@@ -520,7 +543,9 @@ const paymentFailed = async (req, res) => {
   }
 };
 
-// STUDENT REGISTRATION HISTORY
+/* =========================================
+   STUDENT REGISTRATION HISTORY
+========================================= */
 
 const getMyRegistrations = async (req, res) => {
   try {
@@ -556,7 +581,6 @@ const getMyRegistrations = async (req, res) => {
   }
 };
 
-
 /* =========================================
    SECRETARY: GET EVENT ATTENDANCE
 ========================================= */
@@ -581,7 +605,6 @@ const getEventAttendance = async (req, res) => {
       });
     }
 
-    // Include child activities when viewing a multi-activity parent.
     let eventIds = [event._id];
 
     if (event.structure === "multi_activity" && !event.parentEvent) {
@@ -637,11 +660,9 @@ const getEventAttendance = async (req, res) => {
   }
 };
 
-
 /* =========================================
    SECRETARY: SCAN AND CHECK IN TICKET
 ========================================= */
-
 
 const checkInTicket = async (req, res) => {
   try {
@@ -670,7 +691,6 @@ const checkInTicket = async (req, res) => {
       });
     }
 
-    // A parent event accepts tickets for its child activities.
     let allowedEventIds = [selectedEvent._id.toString()];
 
     if (
@@ -699,7 +719,6 @@ const checkInTicket = async (req, res) => {
       });
     }
 
-    // Make sure the ticket belongs to the selected event.
     if (
       !registration.event ||
       !allowedEventIds.includes(registration.event._id.toString())
@@ -736,7 +755,6 @@ const checkInTicket = async (req, res) => {
       });
     }
 
-    // Atomic update prevents duplicate check-ins.
     const checkedInRegistration =
       await Registration.findOneAndUpdate(
         {
